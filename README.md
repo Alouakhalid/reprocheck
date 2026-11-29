@@ -138,7 +138,11 @@ No web framework, no build step, no database. `server.py` is `http.server` with 
 
 Three real papers, audited end to end (see `samples/`):
 
-<!-- RESULTS_TABLE -->
+| Paper | Score | Band | Checks (pass / partial / fail) | Verified evidence | Model pass | Audit time |
+|---|---|---|---|---|---|---|
+| Attention Is All You Need (1706.03762) | **73** | Partly reproducible | 8 / 1 / 3 | 12/12 | qwen/qwen3.8-27b | 5.0s |
+| LoRA (2106.09685) | **72** | Partly reproducible | 8 / 0 / 4 | 12/12 | rules only | 0.5s |
+| DDPM (2006.11239) | **54** | Fragile | 6 / 0 / 6 | 12/12 | rules only | 1.3s |
 
 Reproduce any row with `python -m reprocheck audit samples/<file> --out reports`.
 
