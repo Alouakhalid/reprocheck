@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention Is All You Need - ReproCheck</title>
+<meta name="description" content="Reproducibility audit for Attention Is All You Need: score 57.0/100 with evidence-verified verdicts.">
+<style>/* ==========================================================================
+   ReproCheck design system
+   dark laboratory, glass surfaces, one accent that means "checked"
+   ========================================================================== */
+
+:root {
+  --bg: #05070c;
+  --bg-2: #080d18;
+  --panel: rgba(17, 24, 40, 0.66);
+  --panel-solid: #0d1424;
+  --line: rgba(148, 178, 255, 0.12);
+  --line-strong: rgba(148, 178, 255, 0.26);
+  --text: #e8eefb;
+  --muted: #93a3bf;
+  --dim: #63708a;
+  --accent: #5eead4;
+  --accent-2: #38bdf8;
+  --violet: #a78bfa;
+  --pass: #34d399;
+  --partial: #fbbf24;
+  --fail: #fb7185;
+  --na: #64748b;
+  --radius: 20px;
+  --radius-sm: 12px;
+  --shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.9), 0 2px 0 0 rgba(255, 255, 255, 0.03) inset;
+  --font: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ---------------------------------------------------------------- backdrop */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 800px at 12% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(1000px 700px at 92% 4%, rgba(167, 139, 250, 0.14), transparent 62%),
+    radial-gradient(900px 900px at 50% 110%, rgba(94, 234, 212, 0.10), transparent 60%),
+    linear-gradient(180deg, #05070c 0%, #060a13 45%, #04060b 100%);
+}
+
+.aurora {
+  position: absolute;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.45;
+  mix-blend-mode: screen;
+  animation: drift 26s var(--ease) infinite alternate;
+}
+.aurora.a1 { top: -22vmax; left: -12vmax; background: radial-gradient(circle, rgba(56, 189, 248, 0.5), transparent 62%); }
+.aurora.a2 { top: -10vmax; right: -18vmax; background: radial-gradient(circle, rgba(167, 139, 250, 0.45), transparent 62%); animation-delay: -8s; }
+.aurora.a3 { bottom: -28vmax; left: 24vmax; background: radial-gradient(circle, rgba(94, 234, 212, 0.32), transparent 62%); animation-delay: -16s; }
+
+@keyframes drift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(3vmax, 2vmax, 0) scale(1.08); }
+  100% { transform: translate3d(-2vmax, -3vmax, 0) scale(0.96); }
+}
+
+.grid-veil {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 178, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 178, 255, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(circle at 50% 30%, black 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 50% 30%, black 0%, transparent 78%);
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+#viz {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.95;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ shell */
+
+.shell {
+  width: min(1180px, 100% - 48px);
+  margin: 0 auto;
+}
+
+header.top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background: linear-gradient(180deg, rgba(5, 7, 12, 0.86), rgba(5, 7, 12, 0.42));
+  border-bottom: 1px solid rgba(148, 178, 255, 0.08);
+}
+
+.top-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 68px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.brand svg { display: block; }
+
+.brand .word {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 17px;
+}
+
+.brand .word span { color: var(--accent); }
+
+.top-nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.top-nav a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s var(--ease);
+}
+.top-nav a:hover { color: var(--text); }
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(12, 18, 32, 0.6);
+}
+
+.live .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.6);
+  animation: pulse 2.4s infinite;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.5); }
+  70% { box-shadow: 0 0 0 9px rgba(94, 234, 212, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0); }
+}
+
+/* ------------------------------------------------------------------- hero */
+
+.hero {
+  padding: 92px 0 40px;
+  position: relative;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding: 8px 14px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.07);
+  margin-bottom: 28px;
+}
+
+h1.display {
+  font-size: clamp(40px, 6.4vw, 82px);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  font-weight: 800;
+  margin: 0 0 24px;
+  max-width: 15ch;
+}
+
+h1.display .grad {
+  background: linear-gradient(100deg, #ffffff 8%, #a5f3ea 42%, #7dd3fc 62%, #c4b5fd 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-size: 220% 100%;
+  animation: sweep 9s var(--ease) infinite alternate;
+}
+
+@keyframes sweep {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+.lede {
+  font-size: clamp(16px, 1.9vw, 20px);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 62ch;
+  margin: 0 0 40px;
+}
+
+.lede strong { color: var(--text); font-weight: 600; }
+
+/* ------------------------------------------------------------- audit card */
+
+.audit-card {
+  position: relative;
+  border-radius: 26px;
+  padding: 2px;
+  background: linear-gradient(140deg, rgba(94, 234, 212, 0.5), rgba(56, 189, 248, 0.18) 30%, rgba(167, 139, 250, 0.4) 65%, rgba(94, 234, 212, 0.5));
+  background-size: 300% 300%;
+  animation: borderflow 14s linear infinite;
+  box-shadow: 0 60px 120px -60px rgba(56, 189, 248, 0.45);
+}
+
+@keyframes borderflow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+.audit-inner {
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(13, 19, 33, 0.94), rgba(7, 11, 20, 0.97));
+  padding: 30px;
+  position: relative;
+  overflow: hidden;
+}
+
+.audit-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(600px 200px at 50% 0%, rgba(94, 234, 212, 0.10), transparent 70%);
+  pointer-events: none;
+}
+
+.dropzone {
+  border: 1.5px dashed rgba(148, 178, 255, 0.26);
+  border-radius: 18px;
+  padding: 46px 26px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.25s var(--ease), background 0.25s var(--ease), transform 0.25s var(--ease);
+  background: rgba(10, 16, 28, 0.5);
+  position: relative;
+  overflow: hidden;
+}
+
+.dropzone:hover,
+.dropzone.drag {
+  border-color: rgba(94, 234, 212, 0.7);
+  background: rgba(16, 32, 44, 0.6);
+  transform: translateY(-2px);
+}
+
+.dropzone.drag::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(94, 234, 212, 0.16), transparent 60%);
+  animation: pulseGlow 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.drop-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, rgba(94, 234, 212, 0.18), rgba(56, 189, 248, 0.08));
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  box-shadow: 0 12px 30px -12px rgba(94, 234, 212, 0.5);
+}
+
+.dropzone h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.dropzone p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--dim);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 22px 0 18px;
+}
+.or::before, .or::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
+}
+
+.url-row {
+  display: flex;
+  gap: 10px;
+}
+
+input[type="text"], input[type="url"] {
+  flex: 1;
+  background: rgba(6, 10, 18, 0.8);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+input[type="text"]::placeholder { color: var(--dim); font-family: var(--font); }
+
+input[type="text"]:focus {
+  border-color: rgba(94, 234, 212, 0.6);
+  box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.12);
+}
+
+.btn {
+  border: 0;
+  border-radius: 12px;
+  padding: 14px 22px;
+  font-size: 14.5px;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #5eead4, #38bdf8);
+  color: #04121a;
+  box-shadow: 0 14px 34px -14px rgba(56, 189, 248, 0.85);
+}
+
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 20px 44px -16px rgba(56, 189, 248, 0.95); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary[disabled] { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+.btn-ghost {
+  background: rgba(148, 178, 255, 0.08);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.btn-ghost:hover { background: rgba(148, 178, 255, 0.14); transform: translateY(-1px); }
+
+.samples {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.samples .label {
+  font-size: 12.5px;
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  margin-right: 2px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(148, 178, 255, 0.05);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+}
+.chip:hover {
+  border-color: rgba(94, 234, 212, 0.45);
+  color: var(--text);
+  background: rgba(94, 234, 212, 0.08);
+  transform: translateY(-1px);
+}
+.chip .badge {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(94, 234, 212, 0.14);
+  color: var(--accent);
+}
+
+/* -------------------------------------------------------------- live stage */
+
+.stage {
+  display: none;
+  margin-top: 4px;
+}
+.stage.on { display: block; animation: rise 0.5s var(--ease) both; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.stage-head .who {
+  font-size: 14px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.stage-head .who b { color: var(--text); font-weight: 600; }
+.stage-head .who .file {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pct {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 178, 255, 0.10);
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+.progress .bar {
+  height: 100%;
+  width: 4%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5eead4, #38bdf8 60%, #a78bfa);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.8);
+  transition: width 0.7s var(--ease);
+}
+
+.steps { display: grid; gap: 10px; }
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--dim);
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: all 0.35s var(--ease);
+}
+
+.step .bullet {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(148, 178, 255, 0.25);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  flex: 0 0 auto;
+  transition: all 0.3s var(--ease);
+}
+
+.step.active {
+  color: var(--text);
+  background: rgba(94, 234, 212, 0.07);
+  border-color: rgba(94, 234, 212, 0.25);
+}
+.step.active .bullet {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.55);
+}
+.step.done { color: var(--muted); }
+.step.done .bullet {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #04121a;
+}
+.step.done .bullet::after { content: "✓"; font-size: 12px; font-weight: 700; }
+
+.stage-note {
+  margin-top: 18px;
+  font-size: 12.5px;
+  color: var(--dim);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  line-height: 1.5;
+}
+
+.error-box {
+  display: none;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  background: rgba(251, 113, 133, 0.08);
+  color: #fecdd3;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.error-box.on { display: block; }
+
+/* ------------------------------------------------------------- feature row */
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  padding: 64px 0 20px;
+}
+
+.feature {
+  padding: 26px 24px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(17, 24, 40, 0.62), rgba(8, 12, 22, 0.62));
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.35s var(--ease), border-color 0.35s var(--ease);
+}
+
+.feature::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(160deg, rgba(94, 234, 212, 0.4), transparent 40%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease);
+}
+.feature:hover { transform: translateY(-4px); border-color: var(--line-strong); }
+.feature:hover::before { opacity: 1; }
+
+.feature .ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  background: rgba(94, 234, 212, 0.10);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+}
+
+.feature h4 { margin: 0 0 8px; font-size: 15.5px; letter-spacing: -0.01em; }
+.feature p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+
+/* --------------------------------------------------------------- checks */
+
+.checks-section { padding: 80px 0 40px; }
+
+.section-head { margin-bottom: 34px; max-width: 70ch; }
+.section-head h2 {
+  font-size: clamp(26px, 3.4vw, 38px);
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+  font-weight: 750;
+}
+.section-head p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.65; }
+
+.check-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+
+.check-item {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(12, 18, 30, 0.55);
+  transition: all 0.3s var(--ease);
+}
+.check-item:hover { border-color: var(--line-strong); background: rgba(16, 24, 40, 0.7); }
+
+.check-item .num {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+  opacity: 0.75;
+  padding-top: 2px;
+  min-width: 22px;
+}
+.check-item h5 { margin: 0 0 5px; font-size: 14.5px; font-weight: 650; }
+.check-item p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.check-item .w {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------- footer */
+
+footer.site {
+  padding: 60px 0 50px;
+  border-top: 1px solid rgba(148, 178, 255, 0.08);
+  margin-top: 60px;
+  color: var(--dim);
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+footer.site a { color: var(--muted); text-decoration: none; }
+footer.site a:hover { color: var(--accent); }
+
+/* =====================================================================
+   REPORT
+   ===================================================================== */
+
+.report-shell { padding: 34px 0 80px; }
+
+.report-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+.report-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.report-hero {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 34px;
+  padding: 34px;
+  border-radius: 26px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(700px 300px at 0% 0%, rgba(94, 234, 212, 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(16, 23, 39, 0.86), rgba(8, 12, 21, 0.9));
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.score-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  position: relative;
+}
+
+.ring { position: relative; width: 210px; height: 210px; }
+.ring svg { transform: rotate(-90deg); overflow: visible; }
+.ring .track { stroke: rgba(148, 178, 255, 0.12); }
+.ring .meter {
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1.8s var(--ease);
+  filter: drop-shadow(0 0 12px currentColor);
+}
+.ring .mid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.ring .num {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ring .of { font-size: 12px; color: var(--dim); letter-spacing: 0.14em; text-transform: uppercase; margin-top: 6px; }
+
+.band {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-weight: 600;
+}
+
+.report-head { min-width: 0; }
+
+.report-head .kicker {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 12px;
+}
+
+.report-head h1 {
+  font-size: clamp(24px, 3.2vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  margin: 0 0 14px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.report-head .summary {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0 0 20px;
+  max-width: 68ch;
+}
+
+.meta-row { display: flex; flex-wrap: wrap; gap: 9px; }
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(148, 178, 255, 0.05);
+}
+.meta-chip b { color: var(--text); font-weight: 600; }
+.meta-chip.ok { border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); color: #a7f3d0; }
+
+/* counts strip */
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 22px 0 0;
+}
+.count {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(10, 15, 26, 0.6);
+}
+.count .n { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.count .l { font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin-top: 3px; }
+
+/* fixes */
+
+.fixes {
+  margin: 34px 0 0;
+  padding: 26px 28px;
+  border-radius: 20px;
+  border: 1px solid rgba(94, 234, 212, 0.22);
+  background: linear-gradient(120deg, rgba(94, 234, 212, 0.07), rgba(56, 189, 248, 0.04));
+}
+.fixes h3 { margin: 0 0 16px; font-size: 15px; letter-spacing: 0.02em; text-transform: uppercase; color: var(--accent); }
+.fixes ol { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+.fixes li { color: var(--text); font-size: 14.5px; line-height: 1.6; }
+.fixes li b { color: #fff; }
+.fixes li span.w {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--dim);
+  margin-left: 8px;
+}
+
+/* filters */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 44px 0 18px;
+}
+.toolbar .title { font-size: 15px; font-weight: 650; margin-right: 8px; }
+.filter {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: all 0.2s var(--ease);
+}
+.filter:hover { color: var(--text); border-color: var(--line-strong); }
+.filter.on { background: rgba(94, 234, 212, 0.14); border-color: rgba(94, 234, 212, 0.5); color: var(--accent); }
+
+/* check cards */
+
+.cards { display: grid; gap: 14px; }
+
+.card {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(15, 22, 38, 0.75), rgba(8, 12, 21, 0.75));
+  padding: 22px 24px;
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: border-color 0.3s var(--ease), box-shadow 0.3s var(--ease), transform 0.2s var(--ease);
+  transition-delay: 0ms;
+}
+.card.pre { opacity: 0; transform: translateY(18px); }
+.card.pre.in { opacity: 1; transform: translateY(0); }
+.card:hover { border-color: var(--line-strong); box-shadow: 0 30px 60px -40px rgba(0, 0, 0, 0.9); }
+
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--na);
+  opacity: 0.9;
+}
+.card[data-verdict="pass"]::before { background: var(--pass); box-shadow: 0 0 20px rgba(52, 211, 153, 0.6); }
+.card[data-verdict="partial"]::before { background: var(--partial); box-shadow: 0 0 20px rgba(251, 191, 36, 0.55); }
+.card[data-verdict="fail"]::before { background: var(--fail); box-shadow: 0 0 20px rgba(251, 113, 133, 0.55); }
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.card-head .idx {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+  padding-top: 3px;
+  min-width: 20px;
+}
+
+.card-head h3 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+  font-weight: 650;
+  flex: 1;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.pill.pass { color: var(--pass); background: rgba(52, 211, 153, 0.08); }
+.pill.partial { color: var(--partial); background: rgba(251, 191, 36, 0.08); }
+.pill.fail { color: var(--fail); background: rgba(251, 113, 133, 0.08); }
+.pill.na { color: var(--na); background: rgba(100, 116, 139, 0.10); }
+
+.quote {
+  margin: 0 0 14px;
+  padding: 14px 18px;
+  border-left: 2px solid rgba(94, 234, 212, 0.5);
+  background: rgba(94, 234, 212, 0.045);
+  border-radius: 0 10px 10px 0;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.62;
+  color: #dbe6f7;
+  font-style: italic;
+}
+.quote mark {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-style: normal;
+}
+.quote .page {
+  display: inline-block;
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 11px;
+  color: var(--accent);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  border-radius: 6px;
+  padding: 2px 7px;
+  margin-left: 10px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.quote.empty {
+  border-left-color: rgba(148, 178, 255, 0.25);
+  background: rgba(148, 178, 255, 0.03);
+  color: var(--dim);
+  font-family: var(--font);
+  font-style: normal;
+  font-size: 13.5px;
+}
+
+.card .reason { margin: 0 0 10px; font-size: 14.5px; line-height: 1.62; color: var(--text); }
+.card .fix {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(148, 178, 255, 0.045);
+  border: 1px dashed rgba(148, 178, 255, 0.16);
+}
+.card .fix b { color: var(--accent); font-weight: 650; }
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(148, 178, 255, 0.07);
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.tag {
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: rgba(148, 178, 255, 0.04);
+}
+.tag.good { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.07); }
+.tag.warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.07); }
+.tag.bad { color: #fecdd3; border-color: rgba(251, 113, 133, 0.3); background: rgba(251, 113, 133, 0.07); }
+.tag.model { color: #ddd6fe; border-color: rgba(167, 139, 250, 0.3); background: rgba(167, 139, 250, 0.08); }
+
+.card .why {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--dim);
+  line-height: 1.55;
+}
+
+/* claims */
+
+.claims { display: grid; gap: 12px; margin-top: 8px; }
+.claim {
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(12, 18, 30, 0.6);
+}
+.claim .c-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.claim .c-head h4 { margin: 0; font-size: 15px; font-weight: 620; flex: 1; line-height: 1.5; }
+.claim p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+/* conflicts + warnings */
+
+.notice {
+  margin-top: 26px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.06);
+  font-size: 13.5px;
+  color: #fde68a;
+  line-height: 1.6;
+}
+.notice b { color: #fff; }
+.notice ul { margin: 8px 0 0; padding-left: 20px; }
+
+/* methodology */
+
+.method {
+  margin-top: 56px;
+  padding-top: 30px;
+  border-top: 1px solid rgba(148, 178, 255, 0.09);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.65;
+}
+.method h5 { margin: 0 0 8px; color: var(--muted); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+
+.report-footer {
+  margin-top: 44px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+/* reveal + motion */
+
+.reveal { transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
+.reveal.pre { opacity: 0; transform: translateY(22px); }
+.reveal.pre.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reveal, .card { opacity: 1 !important; transform: none !important; }
+}
+
+/* responsive */
+
+@media (max-width: 900px) {
+  .report-hero { grid-template-columns: 1fr; }
+  .score-wrap { order: -1; }
+  .features, .check-list, .method { grid-template-columns: 1fr; }
+  .counts { grid-template-columns: repeat(2, 1fr); }
+  .hero { padding-top: 60px; }
+  .top-nav { display: none; }
+}
+
+@media (max-width: 560px) {
+  .shell { width: calc(100% - 28px); }
+  .audit-inner { padding: 18px; }
+  .dropzone { padding: 30px 16px; }
+  .url-row { flex-direction: column; }
+  .card { padding: 18px; }
+  .report-hero { padding: 22px; }
+  .ring { width: 168px; height: 168px; }
+  .ring .num { font-size: 44px; }
+}
+
+@media print {
+  .backdrop, #viz, header.top, .report-actions, .toolbar, .report-footer { display: none !important; }
+  body { background: #fff; color: #111; }
+  .card, .report-hero, .fixes { border-color: #ccc; background: #fff; box-shadow: none; }
+  .card .reason, .report-head .summary { color: #222; }
+  .quote { color: #111; background: #f6f6f6; }
+}
+</style>
+</head>
+<body>
+<div style="position:relative;z-index:50;display:flex;gap:14px;align-items:center;justify-content:center;
+            flex-wrap:wrap;padding:12px 20px;font:13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+            color:#a7f3d0;background:#070c14;background-image:linear-gradient(90deg,rgba(94,234,212,.14),rgba(56,189,248,.10));
+            border-bottom:1px solid rgba(94,234,212,.25)">
+  <b style="color:#5eead4">Static demo</b>
+  <span>A real audit of an arXiv paper, generated by the engine. To audit your own PDF, clone the repo and run
+  <code style="font-family:ui-monospace,Menlo,monospace;background:rgba(0,0,0,.35);padding:2px 7px;border-radius:6px">python -m reprocheck serve</code>.</span>
+  <a href="https://github.com/Alouakhalid/reprocheck" style="color:#38bdf8;text-decoration:none;font-weight:600">GitHub &rarr;</a>
+</div>
+
+<div class="backdrop">
+  <div class="aurora a1"></div>
+  <div class="aurora a2"></div>
+  <div class="aurora a3"></div>
+  <div class="grid-veil"></div>
+  <div class="grain"></div>
+</div>
+<canvas id="viz"></canvas>
+
+<header class="top">
+  <div class="shell top-inner">
+    <a class="brand" href="/">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <circle cx="13" cy="13" r="11" stroke="url(#bg2)" stroke-width="1.4" opacity="0.55"/>
+        <circle cx="13" cy="13" r="4.2" fill="url(#bg2)"/>
+        <g stroke="#5eead4" stroke-width="1.2" opacity="0.85">
+          <path d="M13 2v5M13 19v5M2 13h5M19 13h5"/>
+        </g>
+        <defs>
+          <linearGradient id="bg2" x1="0" y1="0" x2="26" y2="26">
+            <stop stop-color="#5eead4"/><stop offset="1" stop-color="#38bdf8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="word">Repro<span>Check</span></span>
+    </a>
+    <div class="live"><span class="dot"></span> report generated</div>
+  </div>
+</header>
+
+<main class="shell report-shell" id="report"></main>
+
+<script>window.__AUDIT__ = {"schema_version": "1.0", "engine": "ReproCheck 1.0.0", "id": "rc_c5de363d13f7", "generated_at": "2026-11-29T21:19:17+02:00", "paper": {"title": "Attention Is All You Need", "source": "", "filename": "1706.03762.pdf", "pages": 15, "characters": 39435, "paper_type": "empirical"}, "score": 57.0, "counted_weight": 100.0, "total_weight": 100, "band": "Fragile", "band_blurb": "Enough is missing that a replication would likely diverge from the reported numbers.", "summary": "The paper introduces the Transformer architecture for sequence transduction, reporting state‑of‑the‑art BLEU scores on WMT 2014 English‑German and English‑French translation tasks and demonstrating faster training than recurrent or convolutional models. Reproducibility is partially supported: key hyperparameters, training schedule, and hardware are described, but code availability, data splits, and run variance details are missing.", "counts": {"pass": 6, "partial": 1, "fail": 5, "na": 0}, "checks": [{"id": "code_availability", "title": "Code availability", "group": "Artifacts", "weight": 12, "question": "Does the paper point to runnable code (a repository, artifact or package) that a reader could actually execute?", "why": "Re-implementing a method from prose is where most replication attempts die.", "verdict": "pass", "confidence": "medium", "source": "model", "quote": "The code we used to train and evaluate our models is available at https://github.com/tensorflow/tensor2tensor.", "page": 10, "reason": "Repository link provided.", "fix": "None needed.", "evidence_verified": true, "verify": {"verified": true, "method": "fuzzy", "ratio": 0.856}, "rules": {"hint": "fail", "reason": "Nothing in the paper addresses this.", "evidence": []}}, {"id": "data_availability", "title": "Data availability", "group": "Artifacts", "weight": 10, "question": "Does the paper say where the data comes from and whether a reader can obtain the same data?", "why": "A result you cannot re-run on the same inputs is a story, not a measurement.", "verdict": "pass", "confidence": "low", "source": "model", "quote": "We trained on the standard WMT 2014 English‑German dataset consisting of about 4.5 million sentence pairs.", "page": 7, "reason": "Dataset source specified. (quote could not be located in the paper)", "fix": "None needed.", "evidence_verified": false, "verify": {"verified": false, "method": "failed", "ratio": 0.792}, "rules": {"hint": "pass", "reason": "Named public datasets are used.", "evidence": [{"quote": "Our model achieves 28.4 BLEU on the WMT 2014 Englishto-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU.", "page": 1}, {"quote": "On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.", "page": 1}]}}, {"id": "seeds", "title": "Random seeds and determinism", "group": "Execution", "weight": 8, "question": "Are random seeds, sampling temperatures or other nondeterministic settings reported or fixed?", "why": "Unseeded runs make a single number unreproducible even with identical code.", "verdict": "fail", "confidence": "medium", "source": "model", "quote": "", "page": 0, "reason": "No mention of random seeds or deterministic settings.", "fix": "Add statement such as \"We set the random seed to 42 for all experiments.\"", "evidence_verified": true, "verify": {"verified": true, "method": "absence", "ratio": 1.0}, "rules": {"hint": "fail", "reason": "Nothing in the paper addresses this.", "evidence": []}}, {"id": "hyperparameters", "title": "Hyperparameter completeness", "group": "Execution", "weight": 10, "question": "Are the training settings (optimizer, learning rate, batch size, schedule, epochs) reported in enough detail to re-run training?", "why": "Missing hyperparameters force a grid search that usually lands on a different model.", "verdict": "pass", "confidence": "high", "source": "model", "quote": "We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9. We varied the learning rate over the course of training, according to the formula: lrate = d−0.5 model · min(step_num−0.5, step_num · warmup_steps−1.5)", "page": 7, "reason": "Optimizer and learning‑rate schedule detailed.", "fix": "None needed.", "evidence_verified": true, "verify": {"verified": true, "method": "exact", "ratio": 1.0}, "rules": {"hint": "pass", "reason": "Training settings are discussed.", "evidence": [{"quote": "5.2 Hardware and Schedule We trained our models on one machine with 8 NVIDIA P100 GPUs.", "page": 7}, {"quote": "5.3 Optimizer We used the Adam optimizer [20] with β1 = 0.9, β2 = 0.98 and ϵ = 10−9.", "page": 7}]}}, {"id": "environment", "title": "Environment and hardware", "group": "Execution", "weight": 8, "question": "Does the paper state software versions or the hardware used, so results can be matched?", "why": "Framework and hardware changes move numbers by whole points.", "verdict": "pass", "confidence": "high", "source": "model", "quote": "We trained our models on one machine with 8 NVIDIA P100 GPUs.", "page": 7, "reason": "Hardware specified.", "fix": "None needed.", "evidence_verified": true, "verify": {"verified": true, "method": "exact", "ratio": 1.0}, "rules": {"hint": "pass", "reason": "Software or hardware is named.", "evidence": [{"quote": "5.2 Hardware and Schedule We trained our models on one machine with 8 NVIDIA P100 GPUs.", "page": 7}, {"quote": "The code we used to train and evaluate our models is available at https://github.com/ tensorflow/tensor2tensor.", "page": 10}]}}, {"id": "compute", "title": "Compute budget", "group": "Execution", "weight": 4, "question": "Is the compute cost (GPU hours, training time, hardware count) reported?", "why": "Compute is the hidden cost of replication and the first thing budgets miss.", "verdict": "pass", "confidence": "high", "source": "model", "quote": "For our base models using the hyperparameters described throughout the paper, each training step took about 0.4 seconds. We trained the base models for a total of 100,000 steps or 12 hours.", "page": 7, "reason": "Training time and steps reported.", "fix": "None needed.", "evidence_verified": true, "verify": {"verified": true, "method": "exact", "ratio": 1.0}, "rules": {"hint": "pass", "reason": "A compute figure appears.", "evidence": [{"quote": "Training took 3.5 days on 8 P100 GPUs.", "page": 8}, {"quote": "We estimate the number of floating point operations used to train a model by multiplying the training time, the number of GPUs used, and an estimate of the sustained single-precision floating-point capacity of each GPU 5.", "page": 8}]}}, {"id": "data_splits", "title": "Splits and preprocessing", "group": "Execution", "weight": 8, "question": "Are train/validation/test splits, filtering and preprocessing described well enough to rebuild the exact inputs?", "why": "Leakage and silent filtering are the most common cause of results that never come back.", "verdict": "fail", "confidence": "low", "source": "model", "quote": "", "page": 0, "reason": "No description of train/validation/test split procedure or preprocessing beyond tokenization.", "fix": "Add details such as \"We used the official WMT 2014 split: 4.5M training pairs, 4K validation, 4K test.\"", "evidence_verified": false, "verify": {"verified": false, "method": "none", "ratio": 0.0}, "rules": {"hint": "pass", "reason": "Splits or preprocessing are described.", "evidence": [{"quote": "We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.", "page": 1}, {"quote": "5.1 Training Data and Batching We trained on the standard WMT 2014 English-German dataset consisting of about 4.5 million sentence pairs.", "page": 7}]}}, {"id": "metrics_uncertainty", "title": "Metrics and uncertainty", "group": "Reporting", "weight": 10, "question": "Are metrics defined, and are results reported with variance, confidence intervals or significance?", "why": "A single number without spread hides whether a gain is real.", "verdict": "partial", "confidence": "medium", "source": "model", "quote": "Our model achieves 28.4 BLEU on the WMT 2014 Englishto‑German translation task, improving over the existing best results, including ensembles, by over 2 BLEU.", "page": 1, "reason": "BLEU reported but no variance or confidence intervals.", "fix": "Report standard deviation over multiple runs or confidence intervals.", "evidence_verified": true, "verify": {"verified": true, "method": "fuzzy", "ratio": 0.851}, "rules": {"hint": "pass", "reason": "A measure of spread or significance appears.", "evidence": [{"quote": "For the base model, we use a rate of Pdrop = 0.1.", "page": 8}, {"quote": "The Transformer (big) model trained for English-to-French used dropout rate Pdrop = 0.1, instead of 0.3.", "page": 8}]}}, {"id": "baselines", "title": "Comparable baselines", "group": "Reporting", "weight": 8, "question": "Are baselines compared under the same data, compute and evaluation protocol?", "why": "Baselines run under a different protocol can make any method look better.", "verdict": "pass", "confidence": "low", "source": "model", "quote": "Table 2: The Transformer achieves better BLEU scores than previous state‑of‑the‑art models on the English‑to‑German and English‑to‑French newstest2014 tests at a fraction of the training cost.", "page": 8, "reason": "Baselines listed and compared on same test set. (quote could not be located in the paper)", "fix": "None needed.", "evidence_verified": false, "verify": {"verified": false, "method": "failed", "ratio": 0.567}, "rules": {"hint": "pass", "reason": "Baselines or comparisons are discussed.", "evidence": [{"quote": "On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature.", "page": 1}, {"quote": "1 Introduction Recurrent neural networks, long short-term memory [13] and gated recurrent [7] neural networks in particular, have been firmly established as state of the art approaches in sequence modeling and transduction problems such as language modeling and machine translation [35, 2, 5].", "page": 2}]}}, {"id": "runs_variance", "title": "Runs and variance", "group": "Reporting", "weight": 6, "question": "Does the paper say how many runs or seeds the reported numbers average over?", "why": "One run per configuration is a sample size of one.", "verdict": "fail", "confidence": "medium", "source": "model", "quote": "", "page": 0, "reason": "No mention of number of runs or seeds averaged.", "fix": "Add statement such as \"All results are averaged over 5 independent runs.\"", "evidence_verified": true, "verify": {"verified": true, "method": "absence", "ratio": 1.0}, "rules": {"hint": "fail", "reason": "Nothing in the paper addresses this.", "evidence": []}}, {"id": "artifact_statement", "title": "Reproducibility statement", "group": "Reporting", "weight": 6, "question": "Is there an explicit reproducibility, artifact or checklist statement, including what was withheld and why?", "why": "An explicit statement tells a replicator what to expect before they start.", "verdict": "fail", "confidence": "medium", "source": "model", "quote": "", "page": 0, "reason": "No explicit reproducibility or artifact statement.", "fix": "Include a reproducibility statement in the conclusion.", "evidence_verified": true, "verify": {"verified": true, "method": "absence", "ratio": 1.0}, "rules": {"hint": "fail", "reason": "Nothing in the paper addresses this.", "evidence": []}}, {"id": "claim_evidence", "title": "Claims vs evidence", "group": "Honesty", "weight": 10, "question": "Do the paper's headline claims match what its own results show, without overreach?", "why": "Overclaimed abstracts are the most expensive kind of irreproducibility: the result exists, the claim does not.", "verdict": "fail", "confidence": "medium", "source": "model", "quote": "", "page": 1, "reason": "At least one headline claim is not supported by the paper's own results.", "fix": "None needed.", "evidence_verified": false, "verify": {"verified": true, "method": "absence", "ratio": 1.0}, "rules": {"hint": "unknown", "reason": "", "evidence": []}}], "claims": [{"claim": "Transformer achieves state‑of‑the‑art BLEU on WMT 2014 English‑German and English‑French", "supported": "yes", "quote": "Our model achieves 28.4 BLEU on the WMT 2014 Englishto‑German translation task, improving over the existing best results, including ensembles, by over 2 BLEU.", "page": 1, "why": "Result directly supports claim.", "verified": true, "verify": {"verified": true, "method": "fuzzy", "ratio": 0.851}}, {"claim": "Transformer trains faster than recurrent or convolutional models", "supported": "yes", "quote": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.", "page": 1, "why": "Statement matches reported training time advantage.", "verified": true, "verify": {"verified": true, "method": "exact", "ratio": 1.0}}, {"claim": "Transformer generalizes to other tasks such as English constituency parsing", "supported": "yes", "quote": "We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.", "page": 1, "why": "Result supports generalization claim.", "verified": true, "verify": {"verified": true, "method": "exact", "ratio": 1.0}}, {"claim": "Transformer can handle large inputs efficiently with restricted attention", "supported": "no", "quote": "", "page": 0, "why": "Paper does not provide empirical evidence for this claim within the provided excerpts.", "verified": false, "verify": {"verified": false, "method": "none", "ratio": 0.0}}], "conflicts": [{"check": "code_availability", "rules_say": "fail", "model_says": "pass", "rules_reason": "Nothing in the paper addresses this."}, {"check": "data_splits", "rules_say": "pass", "model_says": "fail", "rules_reason": "Splits or preprocessing are described."}], "top_fixes": [{"title": "Claims vs evidence", "fix": "None needed.", "weight": 10, "verdict": "fail"}, {"title": "Random seeds and determinism", "fix": "Add statement such as \"We set the random seed to 42 for all experiments.\"", "weight": 8, "verdict": "fail"}, {"title": "Splits and preprocessing", "fix": "Add details such as \"We used the official WMT 2014 split: 4.5M training pairs, 4K validation, 4K test.\"", "weight": 8, "verdict": "fail"}], "stats": {"evidence_verified": 8, "evidence_quoted": 7, "checks": 12, "deterministic_signal_groups": 77, "model": "openai/gpt-oss-20b", "model_calls": 1, "prompt_tokens": 4124, "completion_tokens": 1143, "elapsed_s": 2.1, "excerpt_chars": 13181}, "warnings": []};</script>
+<script>/* ReproCheck :: viz.js
+   A small hand-written 3D renderer (no libraries, no WebGL).
+   Twelve nodes are the twelve checks; dust is the paper. */
+
+(function () {
+  const state = {
+    canvas: null,
+    ctx: null,
+    dpr: 1,
+    w: 0,
+    h: 0,
+    t: 0,
+    mode: "idle",
+    verdicts: [],
+    progress: 0,
+    mouse: { x: 0, y: 0, tx: 0, ty: 0 },
+    cx: 0,
+    running: false,
+    reduced: false,
+    nodes: [],
+    dust: [],
+    edges: [],
+  };
+
+  const COLORS = {
+    idle: [94, 234, 212],
+    pass: [52, 211, 153],
+    partial: [251, 191, 36],
+    fail: [251, 113, 133],
+    na: [100, 116, 139],
+  };
+
+  const NODE_COUNT = 12;
+
+  function rgba(c, a) {
+    return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")";
+  }
+
+  function build() {
+    state.nodes = [];
+    for (let i = 0; i < NODE_COUNT; i++) {
+      const angle = (i / NODE_COUNT) * Math.PI * 2;
+      const radius = 1.85;
+      state.nodes.push({
+        i,
+        base: {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle * 2) * 0.34,
+          z: Math.sin(angle) * radius,
+        },
+        pulse: 0,
+        appear: -1,
+      });
+    }
+    state.edges = [];
+    for (let i = 0; i < NODE_COUNT; i++) {
+      state.edges.push([i, (i + 1) % NODE_COUNT, 0.5]);
+      state.edges.push([i, (i + 4) % NODE_COUNT, 0.16]);
+    }
+    state.dust = [];
+    const count = window.innerWidth < 700 ? 260 : 620;
+    for (let i = 0; i < count; i++) {
+      const r = 2.6 + Math.random() * 3.4;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      state.dust.push({
+        x: r * Math.sin(phi) * Math.cos(theta),
+        y: r * Math.cos(phi) * 0.62,
+        z: r * Math.sin(phi) * Math.sin(theta),
+        s: 0.6 + Math.random() * 1.5,
+        a: 0.12 + Math.random() * 0.5,
+        tw: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  function resize() {
+    const canvas = state.canvas;
+    if (!canvas) return;
+    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.w = canvas.clientWidth || window.innerWidth;
+    state.h = canvas.clientHeight || window.innerHeight;
+    const wide = state.w > 980 && document.querySelector(".hero");
+    state.cx = wide ? state.w * 0.74 : state.w * 0.5;
+    canvas.width = Math.floor(state.w * state.dpr);
+    canvas.height = Math.floor(state.h * state.dpr);
+    state.ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  }
+
+  function project(p, rotY, rotX, scale) {
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const x1 = p.x * cosY - p.z * sinY;
+    const z1 = p.x * sinY + p.z * cosY;
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    const y2 = p.y * cosX - z1 * sinX;
+    const z2 = p.y * sinX + z1 * cosX;
+    const camZ = 7.4;
+    const persp = camZ / (camZ + z2);
+    return {
+      x: state.cx + x1 * persp * scale,
+      y: state.h * 0.44 + y2 * persp * scale,
+      z: z2,
+      s: persp,
+    };
+  }
+
+  function verdictColor(i) {
+    const v = state.verdicts[i];
+    if (!v) return COLORS.idle;
+    return COLORS[v] || COLORS.idle;
+  }
+
+  function draw(now) {
+    const ctx = state.ctx;
+    if (!ctx) return;
+    const t = (now || 0) / 1000;
+    const dt = Math.min(0.05, t - (state.t || t));
+    state.t = t;
+
+    state.mouse.x += (state.mouse.tx - state.mouse.x) * 0.06;
+    state.mouse.y += (state.mouse.ty - state.mouse.y) * 0.06;
+
+    const speed = state.mode === "audit" ? 0.34 : 0.13;
+    const rotY = t * speed + state.mouse.x * 0.5;
+    const rotX = -0.22 + state.mouse.y * 0.35;
+    const scale = Math.min(state.w, state.h) * (state.w < 700 ? 0.26 : 0.21);
+
+    ctx.clearRect(0, 0, state.w, state.h);
+
+    // dust
+    ctx.globalCompositeOperation = "lighter";
+    for (const d of state.dust) {
+      const p = project(d, rotY, rotX, scale);
+      const twinkle = 0.6 + 0.4 * Math.sin(t * 1.3 + d.tw);
+      const alpha = Math.max(0, d.a * twinkle * (1 - (p.z + 3) / 12));
+      if (alpha <= 0.01) continue;
+      ctx.fillStyle = rgba([148, 200, 255], alpha * 0.7);
+      const size = d.s * p.s;
+      ctx.fillRect(p.x, p.y, size, size);
+    }
+
+    // edges
+    for (const [a, b, strength] of state.edges) {
+      const na = state.nodes[a], nb = state.nodes[b];
+      const pa = project(na.base, rotY, rotX, scale);
+      const pb = project(nb.base, rotY, rotX, scale);
+      const depth = 1 - ((pa.z + pb.z) / 2 + 3) / 8;
+      const alpha = Math.max(0, strength * depth * 0.5);
+      if (alpha <= 0.01) continue;
+      const grad = ctx.createLinearGradient(pa.x, pa.y, pb.x, pb.y);
+      grad.addColorStop(0, rgba(verdictColor(a), alpha));
+      grad.addColorStop(1, rgba(verdictColor(b), alpha));
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(0.5, 0.9 * depth);
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+    }
+
+    // nodes
+    const sorted = state.nodes
+      .map((n) => ({ n, p: project(n.base, rotY, rotX, scale) }))
+      .sort((A, B) => B.p.z - A.p.z);
+
+    for (const { n, p } of sorted) {
+      const color = verdictColor(n.i);
+      const depth = Math.max(0.15, 1 - (p.z + 2.2) / 6);
+      const active = state.mode === "audit" && state.progress > 0 && n.i / NODE_COUNT <= state.progress;
+      const baseR = (state.verdicts.length ? 7 : 5.5) * p.s;
+      const r = baseR * (1 + n.pulse * 0.9);
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
+      glow.addColorStop(0, rgba(color, 0.55 * depth * (active || state.verdicts.length ? 1 : 0.6)));
+      glow.addColorStop(0.4, rgba(color, 0.14 * depth));
+      glow.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = rgba(color, Math.min(1, 0.85 * depth + 0.15));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = rgba([255, 255, 255], 0.35 * depth);
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 2.4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+
+    // decay pulses
+    for (const n of state.nodes) {
+      if (n.pulse > 0) n.pulse = Math.max(0, n.pulse - dt * 1.6);
+    }
+  }
+
+  function frame(now) {
+    if (!state.running) return;
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+
+  function start() {
+    if (state.running) return;
+    state.running = true;
+    requestAnimationFrame(frame);
+  }
+
+  function stop() {
+    state.running = false;
+  }
+
+  function mount(id) {
+    state.canvas = document.getElementById(id || "viz");
+    if (!state.canvas) return;
+    state.ctx = state.canvas.getContext("2d");
+    state.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    build();
+    resize();
+    draw(0);
+    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("pointermove", (e) => {
+      state.mouse.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+      state.mouse.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+    }, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stop();
+      else start();
+    });
+    if (state.reduced) {
+      draw(0);
+    } else {
+      start();
+    }
+  }
+
+  window.ReproViz = {
+    mount,
+    setMode(m) { state.mode = m; },
+    setProgress(p) {
+      const before = state.progress;
+      state.progress = p;
+      if (p > before) {
+        const idx = Math.min(NODE_COUNT - 1, Math.floor(p * NODE_COUNT));
+        if (state.nodes[idx]) state.nodes[idx].pulse = 1;
+      }
+    },
+    pulse(i) { if (state.nodes[i]) state.nodes[i].pulse = 1; },
+    setVerdicts(list) {
+      state.verdicts = list || [];
+      state.mode = state.verdicts.length ? "report" : state.mode;
+      if (state.reduced) {
+        draw(0);
+      }
+    },
+    stop,
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => mount("viz"));
+  } else {
+    mount("viz");
+  }
+})();
+</script>
+<script>/* ReproCheck :: report.js - renders the audit report from window.__AUDIT__ */
+
+(function () {
+  const data = window.__AUDIT__ || {};
+  const $ = (sel, root) => (root || document).querySelector(sel);
+
+  const LABEL = { pass: "Pass", partial: "Partial", fail: "Fail", na: "N/A" };
+  const BAND_COLOR = {
+    Reproducible: "#34d399",
+    "Partly reproducible": "#5eead4",
+    Fragile: "#fbbf24",
+    "Not reproducible": "#fb7185",
+  };
+  const KEYWORDS = /(github\.com|available|released|seed|learning rate|batch size|epochs|optimizer|gpu|v100|a100|tpu|pytorch|tensorflow|standard deviation|confidence interval|±|error bar|significan|baselines?|reproducib|artifact|checklist|split|test set|runs|seeds|code)/gi;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function highlight(text) {
+    let out = "";
+    let last = 0;
+    const safe = esc(text);
+    safe.replace(KEYWORDS, (match, _g, offset) => {
+      out += safe.slice(last, offset);
+      out += "<mark>" + match + "</mark>";
+      last = offset + match.length;
+      return match;
+    });
+    out += safe.slice(last);
+    return out;
+  }
+
+  function ringSvg(score, color) {
+    const r = 88;
+    const c = 2 * Math.PI * r;
+    const offset = c * (1 - Math.max(0, Math.min(100, score)) / 100);
+    return `
+      <div class="ring" id="score-ring">
+        <svg width="210" height="210" viewBox="0 0 210 210">
+          <circle class="track" cx="105" cy="105" r="${r}" fill="none" stroke-width="10"/>
+          <circle class="meter" cx="105" cy="105" r="${r}" fill="none" stroke="${color}" stroke-width="10"
+                  stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-target="${offset.toFixed(1)}"/>
+        </svg>
+        <div class="mid">
+          <div>
+            <div class="num" id="score-num" data-target="${score}">0</div>
+            <div class="of">out of 100</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function cardHtml(check, index) {
+    const quote = (check.quote || "").trim();
+    const quoteBlock = quote
+      ? `<blockquote class="quote">"${highlight(quote)}"${check.page ? `<span class="page">p.${check.page}</span>` : ""}</blockquote>`
+      : `<div class="quote empty">No sentence in the paper addresses this check.</div>`;
+
+    const tags = [];
+    if (check.evidence_verified) tags.push('<span class="tag good">quote verified</span>');
+    else if (quote) tags.push('<span class="tag bad">quote not found in text</span>');
+    tags.push(`<span class="tag ${check.source === "model" ? "model" : ""}">${check.source === "model" ? "model read" : "rule-based"}</span>`);
+    tags.push(`<span class="tag">confidence ${esc(check.confidence)}</span>`);
+    if (check.rules && check.rules.hint && check.rules.hint !== "unknown") {
+      const agree = check.rules.hint === check.verdict;
+      tags.push(`<span class="tag ${agree ? "good" : "warn"}">rules said ${esc(check.rules.hint)}</span>`);
+    }
+
+    const fix = check.fix ? `<p class="fix"><b>Fix</b> &nbsp;${esc(check.fix)}</p>` : "";
+
+    return `
+      <article class="card" data-verdict="${esc(check.verdict)}" data-index="${index}" style="transition-delay:${Math.min(index * 45, 400)}ms">
+        <div class="card-head">
+          <span class="idx">${String(index + 1).padStart(2, "0")}</span>
+          <h3>${esc(check.title)}</h3>
+          <span class="pill ${esc(check.verdict)}"><span class="dot"></span>${LABEL[check.verdict] || check.verdict}</span>
+        </div>
+        ${quoteBlock}
+        ${check.reason ? `<p class="reason">${esc(check.reason)}</p>` : ""}
+        ${fix}
+        <div class="card-foot">
+          <span>${check.weight} pts</span>
+          <span>·</span>
+          <span>${esc(check.group)}</span>
+          ${tags.join("")}
+        </div>
+        <div class="why">${esc(check.why)}</div>
+      </article>`;
+  }
+
+  function claimHtml(claim) {
+    const pill = { yes: "pass", partly: "partial", no: "fail" }[claim.supported] || "na";
+    const label = { yes: "Supported", partly: "Partly supported", no: "Not supported" }[claim.supported] || claim.supported;
+    return `
+      <div class="claim">
+        <div class="c-head">
+          <h4>${esc(claim.claim)}</h4>
+          <span class="pill ${pill}"><span class="dot"></span>${esc(label)}</span>
+        </div>
+        ${claim.quote ? `<blockquote class="quote">"${highlight(claim.quote)}"${claim.page ? `<span class="page">p.${claim.page}</span>` : ""}</blockquote>` : ""}
+        ${claim.why ? `<p>${esc(claim.why)}</p>` : ""}
+      </div>`;
+  }
+
+  function render() {
+    const score = Number(data.score || 0);
+    const bandColor = BAND_COLOR[data.band] || "#5eead4";
+    const stats = data.stats || {};
+    const counts = data.counts || {};
+
+    const html = `
+      <div class="report-top reveal">
+        <div>
+          <div class="kicker" style="font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#63708a">Reproducibility report</div>
+        </div>
+        <div class="report-actions">
+          <button class="btn btn-ghost" id="dl-json">JSON</button>
+          <button class="btn btn-ghost" id="dl-md">Markdown</button>
+          <button class="btn btn-ghost" id="print-btn">Print / PDF</button>
+          <a class="btn btn-primary" href="/">Audit another</a>
+        </div>
+      </div>
+
+      <section class="report-hero reveal">
+        <div class="score-wrap">
+          ${ringSvg(score, bandColor)}
+          <div class="band" style="color:${bandColor}">${esc(data.band)}</div>
+        </div>
+        <div class="report-head">
+          <div class="kicker">${esc((data.paper && data.paper.paper_type) || "paper")} · ${data.paper ? data.paper.pages : "?"} pages</div>
+          <h1>${esc(data.paper ? data.paper.title : "Untitled paper")}</h1>
+          <p class="summary">${esc(data.summary)}</p>
+          <div class="meta-row">
+            <span class="meta-chip ok"><b>${stats.evidence_verified || 0}/${stats.checks || 12}</b> verdicts carry a verified quote</span>
+            <span class="meta-chip"><b>${stats.elapsed_s || 0}s</b> audit time</span>
+            <span class="meta-chip"><b>${esc(stats.model || "rules only")}</b></span>
+            <span class="meta-chip">${esc((data.engine || "ReproCheck"))}</span>
+          </div>
+          <div class="counts">
+            <div class="count"><div class="n" style="color:#34d399">${counts.pass || 0}</div><div class="l">pass</div></div>
+            <div class="count"><div class="n" style="color:#fbbf24">${counts.partial || 0}</div><div class="l">partial</div></div>
+            <div class="count"><div class="n" style="color:#fb7185">${counts.fail || 0}</div><div class="l">fail</div></div>
+            <div class="count"><div class="n" style="color:#94a3b8">${counts.na || 0}</div><div class="l">n/a</div></div>
+          </div>
+        </div>
+      </section>
+
+      ${data.top_fixes && data.top_fixes.length ? `
+      <section class="fixes reveal">
+        <h3>The three fixes that matter most</h3>
+        <ol>
+          ${data.top_fixes.map((f) => `<li><b>${esc(f.title)}</b> - ${esc(f.fix)}<span class="w">${f.weight} pts · ${esc(f.verdict)}</span></li>`).join("")}
+        </ol>
+      </section>` : ""}
+
+      <div class="toolbar reveal">
+        <span class="title">All twelve checks</span>
+        <button class="filter on" data-filter="all">All</button>
+        <button class="filter" data-filter="pass">Pass</button>
+        <button class="filter" data-filter="partial">Partial</button>
+        <button class="filter" data-filter="fail">Fail</button>
+      </div>
+      <div class="cards" id="checks">
+        ${(data.checks || []).map(cardHtml).join("")}
+      </div>
+
+      ${data.claims && data.claims.length ? `
+      <div class="toolbar reveal" style="margin-top:48px"><span class="title">Claims vs evidence</span></div>
+      <div class="claims reveal">${data.claims.map(claimHtml).join("")}</div>` : ""}
+
+      ${(data.conflicts && data.conflicts.length) ? `
+      <div class="notice reveal">
+        <b>${data.conflicts.length} check${data.conflicts.length > 1 ? "s" : ""} where the rules and the model disagree.</b>
+        Both readings are kept in the report rather than resolved silently.
+        <ul>${data.conflicts.map((c) => `<li>${esc(c.check)}: rules said <b>${esc(c.rules_say)}</b>, the model said <b>${esc(c.model_says)}</b>.</li>`).join("")}</ul>
+      </div>` : ""}
+
+      ${(data.warnings && data.warnings.length) ? `
+      <div class="notice reveal"><b>Audit notes</b><ul>${data.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
+
+      <section class="method reveal">
+        <div>
+          <h5>How the score is built</h5>
+          Twelve checks, weighted to 100. Each verdict is pass (1.0), partial (0.5) or fail (0), and n/a is removed from the denominator.
+        </div>
+        <div>
+          <h5>How evidence is verified</h5>
+          Every quote is normalized and searched in the paper text, exact first, then fuzzy with an 0.82 similarity floor. Anything below that is reported as unverified.
+        </div>
+        <div>
+          <h5>What this is not</h5>
+          A reading of the paper, not a re-execution. It cannot tell you the code runs, only whether the paper gives you what running it would need.
+        </div>
+      </section>
+
+      <div class="report-footer">
+        <div>Generated ${esc(data.generated_at || "")} · ${esc(data.id || "")}</div>
+        <div>${esc((data.paper && (data.paper.source || data.paper.filename)) || "")}</div>
+      </div>`;
+
+    $("#report").innerHTML = html;
+
+    // animate ring + counter
+    const meter = $(".meter");
+    const num = $("#score-num");
+    requestAnimationFrame(() => {
+      if (meter) meter.style.strokeDashoffset = meter.dataset.target;
+    });
+    const target = Number(num && num.dataset.target) || 0;
+    const started = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - started) / 1500);
+      const eased = 1 - Math.pow(1 - p, 3);
+      if (num) num.textContent = Math.round(target * eased);
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    if (window.ReproViz) window.ReproViz.setVerdicts((data.checks || []).map((c) => c.verdict));
+
+    wireInteractions();
+  }
+
+  function wireInteractions() {
+    const els = Array.from(document.querySelectorAll(".reveal, .card"));
+    const vh = window.innerHeight || 800;
+    els.forEach((el) => {
+      if (el.getBoundingClientRect().top > vh * 0.95) el.classList.add("pre");
+    });
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        });
+      }, { threshold: 0.06, rootMargin: "0px 0px -6% 0px" });
+      els.forEach((el) => io.observe(el));
+      setTimeout(() => {
+        document.querySelectorAll(".pre:not(.in)").forEach((el) => {
+          if (el.getBoundingClientRect().top < (window.innerHeight || 800)) el.classList.add("in");
+        });
+      }, 800);
+    } else {
+      els.forEach((el) => el.classList.add("in"));
+    }
+
+    document.querySelectorAll(".filter").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter").forEach((b) => b.classList.remove("on"));
+        btn.classList.add("on");
+        const mode = btn.dataset.filter;
+        document.querySelectorAll(".card").forEach((card) => {
+          const show = mode === "all" || card.dataset.verdict === mode;
+          card.style.display = show ? "" : "none";
+        });
+      });
+    });
+
+    document.querySelectorAll(".card").forEach((card) => {
+      card.addEventListener("pointermove", (e) => {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const rect = card.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width - 0.5;
+        const py = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `perspective(900px) rotateX(${(-py * 1.6).toFixed(2)}deg) rotateY(${(px * 1.6).toFixed(2)}deg) translateY(-2px)`;
+      });
+      card.addEventListener("pointerleave", () => { card.style.transform = ""; });
+    });
+
+    const dlJson = $("#dl-json");
+    if (dlJson) dlJson.addEventListener("click", () => {
+      download(JSON.stringify(data, null, 2), slug() + ".json", "application/json");
+    });
+    const dlMd = $("#dl-md");
+    if (dlMd) dlMd.addEventListener("click", () => {
+      download(markdown(), slug() + ".md", "text/markdown");
+    });
+    const printBtn = $("#print-btn");
+    if (printBtn) printBtn.addEventListener("click", () => window.print());
+  }
+
+  function slug() {
+    const title = (data.paper && data.paper.title) || "reprocheck";
+    return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "reprocheck";
+  }
+
+  function download(content, filename, type) {
+    const blob = new Blob([content], { type: type + ";charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function markdown() {
+    const lines = [];
+    lines.push("# ReproCheck report: " + ((data.paper && data.paper.title) || "paper"));
+    lines.push("");
+    lines.push(`**Score ${data.score}/100 - ${data.band}**  `);
+    lines.push(data.band_blurb || "");
+    lines.push("");
+    lines.push(`- Evidence verified: ${(data.stats || {}).evidence_verified}/${(data.stats || {}).checks}`);
+    lines.push(`- Generated: ${data.generated_at}`);
+    lines.push("");
+    lines.push("## Summary");
+    lines.push("");
+    lines.push(data.summary);
+    lines.push("");
+    lines.push("## Checks");
+    lines.push("");
+    lines.push("| Check | Weight | Verdict | Evidence |");
+    lines.push("| --- | --- | --- | --- |");
+    (data.checks || []).forEach((c) => {
+      const q = (c.quote || "").replace(/\|/g, "/").slice(0, 150);
+      lines.push(`| ${c.title} | ${c.weight} | ${LABEL[c.verdict] || c.verdict}${c.evidence_verified ? " (verified)" : ""} | ${q} |`);
+    });
+    if (data.claims && data.claims.length) {
+      lines.push("");
+      lines.push("## Claims vs evidence");
+      lines.push("");
+      data.claims.forEach((c) => lines.push(`- **${c.claim}** - ${c.supported}. ${c.why}`));
+    }
+    if (data.top_fixes && data.top_fixes.length) {
+      lines.push("");
+      lines.push("## The three fixes that matter most");
+      lines.push("");
+      data.top_fixes.forEach((f, i) => lines.push(`${i + 1}. **${f.title}** - ${f.fix}`));
+    }
+    lines.push("");
+    lines.push("---");
+    lines.push("Generated by ReproCheck. Every verdict is tied to a quote checked against the paper text.");
+    return lines.join("\n");
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
+  else render();
+})();
+</script>
+</body>
+</html>

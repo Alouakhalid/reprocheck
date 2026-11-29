@@ -219,8 +219,8 @@ def merge_check(check, model_entry, signal, doc, threshold):
     if quote and (page <= 0 or page > len(doc.pages)):
         page = find_page(doc, quote)
 
-    if not fix and verdict in ("partial", "fail"):
-        fix = _fallback_fix(check, verdict)
+    if fix.strip().lower().rstrip(".") in ("", "none", "none needed", "n/a", "na", "-"):
+        fix = _fallback_fix(check, verdict) if verdict in ("partial", "fail") else ""
     if not reason:
         reason = signal.get("reason") or ""
 

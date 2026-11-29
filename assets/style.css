@@ -33,7 +33,7 @@
 
 html { background: var(--bg); }
 
-html, body {
+body {
   margin: 0;
   padding: 0;
   background: transparent;
