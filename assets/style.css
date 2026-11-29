@@ -1114,6 +1114,79 @@ footer.site a:hover { color: var(--text); border-color: var(--text); }
   .reveal, .card { opacity: 1 !important; transform: none !important; }
 }
 
+
+/* =====================================================================
+   MOTION
+   ===================================================================== */
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes pulseDot {
+  0%   { box-shadow: 0 0 0 0 rgba(217, 163, 74, 0.34); }
+  70%  { box-shadow: 0 0 0 7px rgba(217, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(217, 163, 74, 0); }
+}
+@keyframes popIn {
+  0%   { transform: scale(0.6); opacity: 0.4; }
+  60%  { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes sheen {
+  from { transform: translateX(-120%); }
+  to   { transform: translateX(320%); }
+}
+@keyframes flashDone {
+  0%   { background: var(--brass); }
+  100% { background: linear-gradient(90deg, var(--brass), #f0d9ad); }
+}
+
+/* hero entrance, staggered by position so the block assembles itself */
+.hero-inner > * { animation: riseIn 0.95s var(--ease) both; }
+.hero-inner > *:nth-child(1) { animation-delay: 0.04s; }
+.hero-inner > *:nth-child(2) { animation-delay: 0.12s; }
+.hero-inner > *:nth-child(3) { animation-delay: 0.22s; }
+.hero-inner > *:nth-child(4) { animation-delay: 0.32s; }
+.hero-inner > *:nth-child(5) { animation-delay: 0.40s; }
+
+/* audit stage */
+.progress { position: relative; }
+.progress .bar { transition: width 0.22s linear; position: relative; }
+.progress .bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: sheen 1.5s linear infinite;
+}
+.stage.done .progress .bar::after { animation: none; opacity: 0; }
+.stage.done .progress .bar { animation: flashDone 0.6s var(--ease) both; }
+.step.active .bullet { animation: pulseDot 1.5s ease-out infinite; }
+.step.done .bullet { animation: popIn 0.34s var(--ease) both; }
+.step .bullet::before { content: ""; }
+
+/* buttons, chips */
+.btn { transition: transform 0.25s var(--ease), background 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+.btn-primary:hover { box-shadow: 0 10px 26px -14px rgba(217, 163, 74, 0.75); }
+.btn-ghost:hover { transform: translateY(-1px); }
+.chip { transition: transform 0.22s var(--ease), border-color 0.22s var(--ease), background 0.22s var(--ease), color 0.22s var(--ease); }
+.chip:hover { transform: translateY(-1.5px); }
+
+/* report */
+.card { transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease), border-color 0.35s var(--ease); }
+#checks .card:hover, .claims .card:hover { transform: translateY(-2px); box-shadow: 0 16px 38px -26px rgba(22, 27, 35, 0.42); }
+.quote { transition: background 0.3s var(--ease), border-color 0.3s var(--ease); }
+.card:hover .quote { background: #fdfbf4; }
+.card.in .pill { animation: popIn 0.4s var(--ease) both; }
+.rail-index a { transition: background 0.2s var(--ease), color 0.2s var(--ease), transform 0.2s var(--ease); }
+.rail-index a:hover { transform: translateX(2px); }
+.rail-index a:hover .t { color: var(--ink); }
+.filter { transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+.ring .num { transition: transform 0.5s var(--ease); }
+.score-block.in .ring .num, .ring.done .num { transform: scale(1); }
+
 /* responsive */
 
 @media (max-width: 1000px) {

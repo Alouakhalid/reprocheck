@@ -27,6 +27,8 @@
   ];
 
   let busy = false;
+  let stageStart = 0;
+  const prog = { cur: 4, target: 4, raf: 0 };
 
   function renderCheckList() {
     const host = $("#check-list");
@@ -40,6 +42,17 @@
         </div>
         <div class="w">${weight} pts</div>
       </div>`).join("");
+  }
+
+  function autoStart() {
+    const q = new URLSearchParams(window.location.search);
+    const paper = q.get("paper");
+    if (!paper) return;
+    setTimeout(() => {
+      const input = $("#arxiv-input");
+      if (input) input.value = paper;
+      start({ arxiv: paper, name: paper });
+    }, 650);
   }
 
   function renderSamples() {
@@ -77,6 +90,22 @@
       </div>`).join("");
   }
 
+  function runProgress() {
+    cancelAnimationFrame(prog.raf);
+    const step = () => {
+      const diff = prog.target - prog.cur;
+      prog.cur += diff * 0.14;
+      if (Math.abs(diff) < 0.4) prog.cur = prog.target;
+      const bar = $("#stage-bar");
+      if (bar) bar.style.width = Math.max(4, prog.cur) + "%";
+      const pctEl = $("#stage-pct");
+      if (pctEl) pctEl.textContent = Math.round(prog.cur) + "%";
+      if (window.ReproViz) window.ReproViz.setProgress(prog.cur / 100);
+      if (Math.abs(prog.target - prog.cur) > 0.4) prog.raf = requestAnimationFrame(step);
+    };
+    prog.raf = requestAnimationFrame(step);
+  }
+
   function markStep(key, pct) {
     const steps = document.querySelectorAll(".step");
     let reached = false;
@@ -93,11 +122,8 @@
         el.classList.remove("active", "done");
       }
     });
-    const bar = $("#stage-bar");
-    if (bar) bar.style.width = Math.max(4, pct) + "%";
-    const pctEl = $("#stage-pct");
-    if (pctEl) pctEl.textContent = Math.round(pct) + "%";
-    if (window.ReproViz) window.ReproViz.setProgress(pct / 100);
+    prog.target = pct;
+    runProgress();
   }
 
   function enterStage(name) {
@@ -105,7 +131,11 @@
     const stage = $("#stage");
     stage.classList.add("on");
     $("#stage-file").textContent = name || "paper.pdf";
+    stage.classList.remove("done");
     buildSteps();
+    stageStart = Date.now();
+    prog.cur = 4;
+    prog.target = 4;
     if (window.ReproViz) window.ReproViz.setMode("audit");
     markStep("extract", 4);
   }
@@ -174,7 +204,15 @@
       if (!result) throw new Error("The audit finished without a report.");
       markStep("done", 100);
       if (window.ReproViz) window.ReproViz.setVerdicts(result.checks.map((c) => c.verdict));
-      setTimeout(() => { window.location.href = result.report_url || ("/report/" + result.id); }, 420);
+      // let the stage finish reading before the page turns, even on a fast audit
+      const hold = Math.max(0, 2300 - (Date.now() - stageStart));
+      setTimeout(() => {
+        const stage = $("#stage");
+        if (stage) stage.classList.add("done");
+        setTimeout(() => {
+          window.location.href = result.report_url || ("/report/" + result.id);
+        }, 620);
+      }, hold);
     } catch (err) {
       fail(err.message || String(err));
     }
@@ -209,6 +247,7 @@
   function wire() {
     renderCheckList();
     renderSamples();
+    autoStart();
 
     const dz = $("#dropzone");
     const input = $("#file-input");

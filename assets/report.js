@@ -243,7 +243,16 @@
       if (meter) meter.style.strokeDashoffset = meter.dataset.target;
     });
     const target = Number(num && num.dataset.target) || 0;
-    if (num) num.textContent = String(Math.round(target));
+    if (num) {
+      const started = performance.now();
+      const tick = (now) => {
+        const p = Math.min(1, (now - started) / 1100);
+        const eased = 1 - Math.pow(1 - p, 3);
+        num.textContent = String(Math.round(target * eased));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
 
     wireInteractions();
   }
