@@ -132,9 +132,11 @@ def _verify_part(quote: str, doc: Document, threshold: float) -> dict:
 # prompt
 # --------------------------------------------------------------------------
 
-def build_messages(doc: Document, excerpts: str, max_claims: int = 4):
+def build_messages(doc: Document, excerpts: str, max_claims: int = 4, checks=None,
+                   include_claims: bool = True):
+    subset = list(checks) if checks else list(CHECKS)
     check_lines = []
-    for i, c in enumerate(CHECKS, start=1):
+    for i, c in enumerate(subset, start=1):
         check_lines.append(
             f"{i}. {c.id} ({c.weight} pts, group {c.group}): {c.question} "
             f"PASS means: {c.pass_means} PARTIAL means: partly stated. FAIL means: {c.fail_means}"
@@ -154,14 +156,68 @@ def build_messages(doc: Document, excerpts: str, max_claims: int = 4):
         ' "claims": [{"claim": "headline claim", "supported": "yes|partly|no", '
         '"quote": "verbatim support or contradiction", "page": 3, "why": "one sentence"}]}\n\n'
         "RULES:\n"
-        "- Include all 12 check ids, exactly once each.\n"
+        f"- Include all {len(subset)} check ids listed above, exactly once each.\n"
         "- 'na' only when a check genuinely cannot apply to this kind of paper.\n"
         "- A quote must be copied from the excerpts. Never paraphrase inside a quote. Use \"\" when the paper says nothing.\n"
         "- reason and fix must be specific to this paper, not generic advice.\n"
-        f"- claims: at most {max_claims} headline empirical claims, judged against the paper's own results.\n"
-        "- Output JSON only. No prose before or after."
+        + (f"- claims: at most {max_claims} headline empirical claims, judged against the paper's own results.\n"
+           if include_claims else "- claims: return an empty list.\n")
+        + "- Output JSON only. No prose before or after."
     )
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+
+
+def _is_rate_error(exc) -> bool:
+    text = str(exc)
+    return "429" in text or "OTPM" in text or "too large" in text.lower()
+
+
+def _call_with_patience(llm, messages, max_tokens, tries=3):
+    last = None
+    for attempt in range(tries):
+        try:
+            return llm.chat_json(messages, max_tokens=max_tokens, temperature=0.0)[0]
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if attempt == tries - 1 or not _is_rate_error(exc):
+                raise
+            time.sleep(62)
+    raise last
+
+
+def _read_paper_batched(llm, doc, excerpts, max_claims):
+    """Read the paper in small batches.
+
+    Free Groq tiers cap output tokens per minute, so one request asking for all
+    twelve judgments is refused. Three checks per call stays under the cap, and
+    a rate-limit reply is waited out rather than dropped.
+    """
+    try:
+        whole = _call_with_patience(llm, build_messages(doc, excerpts, max_claims), 6000)
+        if len(whole.get("checks") or []) >= len(CHECKS) - 1:
+            return whole
+    except Exception:
+        pass
+
+    data = {"checks": [], "claims": []}
+    size = 3
+    for start in range(0, len(CHECKS), size):
+        batch = CHECKS[start:start + size]
+        messages = build_messages(doc, excerpts, max_claims=0, checks=batch, include_claims=False)
+        part = _call_with_patience(llm, messages, 900)
+        data["checks"] = list(data.get("checks") or []) + list(part.get("checks") or [])
+
+    if max_claims:
+        messages = build_messages(doc, excerpts, max_claims=max_claims, checks=CHECKS[:1],
+                                  include_claims=True)
+        part = _call_with_patience(llm, messages, 900)
+        data["claims"] = part.get("claims") or []
+        for key in ("paper_type", "summary"):
+            if part.get(key):
+                data[key] = part[key]
+    return data
 
 
 # --------------------------------------------------------------------------
@@ -359,8 +415,7 @@ def run_audit(path: str, source: str = "", filename: str = "", llm: Groq | None 
     if options.use_llm and llm is not None and llm.available:
         say("read", "Reading the paper with the model", 38)
         try:
-            messages = build_messages(doc, excerpts, options.max_claims)
-            data, _raw = llm.chat_json(messages, max_tokens=6000, temperature=0.0)
+            data = _read_paper_batched(llm, doc, excerpts, options.max_claims)
             paper_type = (data.get("paper_type") or "").strip()
             summary = (data.get("summary") or "").strip()
             for entry in data.get("checks") or []:
