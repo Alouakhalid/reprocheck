@@ -107,6 +107,8 @@ class Groq:
                     "messages": messages,
                     "temperature": temperature,
                     "max_tokens": max_tokens,
+                    "seed": 7,
+                    "top_p": 1,
                 }
                 if json_mode:
                     payload["response_format"] = {"type": "json_object"}
@@ -127,6 +129,12 @@ class Groq:
                     except Exception:
                         pass
                     errors.append(f"{model}: HTTP {exc.code} {detail}")
+                    if exc.code == 400 and any(k in detail for k in ("seed", "top_p", "reasoning_effort", "unsupported")):
+                        # the model rejected an optional sampling parameter: retry plain
+                        payload.pop("seed", None)
+                        payload.pop("top_p", None)
+                        payload.pop("reasoning_effort", None)
+                        continue
                     if exc.code in (400, 401, 403, 404, 429) and "json_validate" not in detail:
                         break  # model or key level problem: move to the next model
                 except Exception as exc:

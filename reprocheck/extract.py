@@ -18,6 +18,8 @@ def clean_text(raw: str) -> str:
         return ""
     s = raw.replace("\u00ad", "")
     s = s.replace("\ufb01", "fi").replace("\ufb02", "fl").replace("\ufb00", "ff")
+    for dash in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
+        s = s.replace(dash, "-")
     s = s.replace("\u2019", "'").replace("\u2018", "'")
     s = s.replace("\u201c", '"').replace("\u201d", '"')
     s = re.sub(r"-\s*\n\s*(?=[a-z])", "", s)          # de-hyphenate wrapped words
@@ -29,6 +31,9 @@ def clean_text(raw: str) -> str:
 def normalize_for_match(text: str) -> str:
     """Loose normalization used only for evidence matching."""
     t = text.lower()
+    for dash in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
+        t = t.replace(dash, "-")
+    t = t.replace("\u00a0", " ")
     t = t.replace("\u2019", "'").replace("\u2018", "'")
     t = re.sub(r"-\s*\n\s*", "", t)
     t = re.sub(r"[^a-z0-9%.,:;/+=<>()\[\]' -]+", " ", t)

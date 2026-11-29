@@ -81,6 +81,19 @@ def verify_quote(quote: str, doc: Document, threshold: float = 0.82) -> dict:
     return {"verified": False, "method": worst["method"], "ratio": worst["ratio"]}
 
 
+def _token_index(doc: Document):
+    """Word list and positions, built once per document."""
+    cached = getattr(doc, "_token_index", None)
+    if cached is not None:
+        return cached
+    tokens = normalize_for_match(doc.body_text()).split()
+    positions: dict[str, list[int]] = {}
+    for i, token in enumerate(tokens):
+        positions.setdefault(token, []).append(i)
+    doc._token_index = (tokens, positions)
+    return doc._token_index
+
+
 def _verify_part(quote: str, doc: Document, threshold: float) -> dict:
     q = normalize_for_match(quote)
     if len(q) < 15:
@@ -89,15 +102,24 @@ def _verify_part(quote: str, doc: Document, threshold: float) -> dict:
     if q in full:
         return {"verified": True, "method": "exact", "ratio": 1.0}
 
-    q_tokens = q.split()
-    if len(q_tokens) > 60:
-        q_tokens = q_tokens[:60]
-    doc_tokens = full.split()
-    first = q_tokens[0]
-    candidates = [i for i, tok in enumerate(doc_tokens) if tok == first][:120]
+    q_tokens = q.split()[:60]
+    tokens, positions = _token_index(doc)
+
+    anchors = []
+    for offset, token in enumerate(q_tokens):
+        spots = positions.get(token) or []
+        if len(token) > 3 and spots:
+            anchors.append((len(spots), offset, token))
+    if not anchors:
+        return {"verified": False, "method": "failed", "ratio": 0.0}
+    _, anchor_offset, anchor = min(anchors)
+
     best = 0.0
-    for idx in candidates:
-        window = " ".join(doc_tokens[idx: idx + len(q_tokens) + 6])
+    for pos in positions[anchor][:80]:
+        start = pos - anchor_offset
+        if start < 0:
+            continue
+        window = " ".join(tokens[start: start + len(q_tokens) + 6])
         ratio = SequenceMatcher(None, q, window).ratio()
         if ratio > best:
             best = ratio
@@ -113,7 +135,10 @@ def _verify_part(quote: str, doc: Document, threshold: float) -> dict:
 def build_messages(doc: Document, excerpts: str, max_claims: int = 4):
     check_lines = []
     for i, c in enumerate(CHECKS, start=1):
-        check_lines.append(f"{i}. {c.id} ({c.weight} pts, group {c.group}): {c.question}")
+        check_lines.append(
+            f"{i}. {c.id} ({c.weight} pts, group {c.group}): {c.question} "
+            f"PASS means: {c.pass_means} PARTIAL means: partly stated. FAIL means: {c.fail_means}"
+        )
     user = (
         f"PAPER TITLE: {doc.title}\n"
         f"PAGES: {len(doc.pages)}\n\n"
@@ -179,6 +204,12 @@ def merge_check(check, model_entry, signal, doc, threshold):
         quote = evidence[0]["quote"] if evidence else ""
         reason = signal.get("reason") or "Nothing in the paper addresses this."
         verify = {"verified": bool(quote), "method": "rules" if quote else "none", "ratio": 1.0 if quote else 0.0}
+
+    if verdict == "fail" and not quote and signal.get("hint") in ("fail", "unknown", None):
+        verify = {"verified": True, "method": "absence", "ratio": 1.0}
+        confidence = "medium"
+        if not reason:
+            reason = "The paper does not address this check."
 
     page = 0
     try:
@@ -304,7 +335,7 @@ def run_audit(path: str, source: str = "", filename: str = "", llm: Groq | None 
 
     # the honesty check reads from the claims block when the model skipped it
     honesty = next(c for c in checks if c["id"] == "claim_evidence")
-    if claims and honesty["source"] == "rules":
+    if claims:
         supported = [c["supported"] for c in claims]
         if supported.count("no") >= 1:
             honesty.update({"verdict": "fail", "source": "model", "confidence": "medium",
