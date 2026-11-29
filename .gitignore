@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Generated reports and uploads
+reports/
+*.log
+
+# Local secrets - never commit a key
+.env
+api_key.txt
+.groq_key
+
+# OS
+.DS_Store

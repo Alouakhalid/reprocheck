@@ -1,0 +1,8 @@
+# ReproCheck runs with zero third-party packages on Python 3.9+.
+# PDF text extraction uses whichever of these is available, in this order:
+#   1. PyMuPDF (fastest, best layout handling)
+#   2. the pdftotext binary (poppler-utils)
+#   3. pypdf
+# Install one of them if your machine has neither.
+pymupdf>=1.23 ; extra == "pdf"
+pypdf>=3.9 ; extra == "pdf"

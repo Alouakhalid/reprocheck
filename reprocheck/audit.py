@@ -1,0 +1,404 @@
+"""Audit orchestration: extract, detect, read with the model, verify, score."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import tempfile
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from difflib import SequenceMatcher
+
+from . import __version__
+from .checks import CHECKS, CHECK_BY_ID, TOTAL_WEIGHT, band_for, score_from
+from .extract import (
+    Document,
+    build_excerpts,
+    find_page,
+    load_document,
+    normalize_for_match,
+)
+from .llm import Groq, LLMError
+from .signals import conflicts as find_conflicts
+from .signals import detect as detect_signals
+
+SCHEMA_VERSION = "1.0"
+
+SYSTEM_PROMPT = (
+    "You are ReproCheck, a meticulous reproducibility auditor for scientific papers. "
+    "You judge only what the paper itself states. You never assume the authors did something "
+    "they did not write down, and you never reward confident prose. "
+    "Every verdict must carry a verbatim quote copied exactly from the supplied text, "
+    "8 to 40 words, with the page number from the nearest [p.N] marker. "
+    "If the paper does not address a check, use verdict 'fail' and an empty quote. "
+    "Be specific to this paper: no generic advice."
+)
+
+
+@dataclass
+class AuditOptions:
+    use_llm: bool = True
+    max_excerpt_chars: int = 20000
+    model_chain: list = field(default_factory=list)
+    max_claims: int = 4
+    verify_threshold: float = 0.82
+
+
+def _now():
+    return datetime.now(timezone.utc).astimezone()
+
+
+def _iso(dt):
+    return dt.isoformat(timespec="seconds")
+
+
+def _new_id(source: str) -> str:
+    seed = f"{source}-{time.time()}-{os.urandom(4).hex()}"
+    return "rc_" + hashlib.sha256(seed.encode()).hexdigest()[:12]
+
+
+# --------------------------------------------------------------------------
+# evidence verification
+# --------------------------------------------------------------------------
+
+def verify_quote(quote: str, doc: Document, threshold: float = 0.82) -> dict:
+    """Check that a quote really appears in the paper. Returns method and ratio."""
+    if not quote or len(quote.strip()) < 15:
+        return {"verified": False, "method": "empty", "ratio": 0.0}
+
+    parts = [p for p in re.split(r"\s*(?:\.\.\.|…)\s*", quote) if len(p.strip()) > 12] or [quote]
+    ratios = []
+    for part in parts:
+        result = _verify_part(part, doc, threshold)
+        ratios.append(result)
+    if all(r["verified"] for r in ratios):
+        method = "exact" if all(r["method"] == "exact" for r in ratios) else "fuzzy"
+        return {"verified": True, "method": method, "ratio": round(min(r["ratio"] for r in ratios), 3)}
+    worst = min(ratios, key=lambda r: r["ratio"])
+    return {"verified": False, "method": worst["method"], "ratio": worst["ratio"]}
+
+
+def _verify_part(quote: str, doc: Document, threshold: float) -> dict:
+    q = normalize_for_match(quote)
+    if len(q) < 15:
+        return {"verified": False, "method": "too_short", "ratio": 0.0}
+    full = normalize_for_match(doc.body_text())
+    if q in full:
+        return {"verified": True, "method": "exact", "ratio": 1.0}
+
+    q_tokens = q.split()
+    if len(q_tokens) > 60:
+        q_tokens = q_tokens[:60]
+    doc_tokens = full.split()
+    first = q_tokens[0]
+    candidates = [i for i, tok in enumerate(doc_tokens) if tok == first][:120]
+    best = 0.0
+    for idx in candidates:
+        window = " ".join(doc_tokens[idx: idx + len(q_tokens) + 6])
+        ratio = SequenceMatcher(None, q, window).ratio()
+        if ratio > best:
+            best = ratio
+            if best >= 0.99:
+                break
+    return {"verified": best >= threshold, "method": "fuzzy" if best >= threshold else "failed", "ratio": round(best, 3)}
+
+
+# --------------------------------------------------------------------------
+# prompt
+# --------------------------------------------------------------------------
+
+def build_messages(doc: Document, excerpts: str, max_claims: int = 4):
+    check_lines = []
+    for i, c in enumerate(CHECKS, start=1):
+        check_lines.append(f"{i}. {c.id} ({c.weight} pts, group {c.group}): {c.question}")
+    user = (
+        f"PAPER TITLE: {doc.title}\n"
+        f"PAGES: {len(doc.pages)}\n\n"
+        "EXCERPTS (page markers look like [p.N]):\n"
+        f"{excerpts}\n\n"
+        "CHECKS TO JUDGE:\n" + "\n".join(check_lines) + "\n\n"
+        "Return one JSON object with exactly this shape:\n"
+        '{"paper_type": "empirical|theoretical|systems|survey|benchmark|other",\n'
+        ' "summary": "2 sentences on what this paper does and how reproducible it is",\n'
+        ' "checks": [{"id": "code_availability", "verdict": "pass|partial|fail|na", '
+        '"quote": "verbatim text from the paper", "page": 3, "reason": "one sentence", '
+        '"fix": "one concrete sentence the authors could do"}],\n'
+        ' "claims": [{"claim": "headline claim", "supported": "yes|partly|no", '
+        '"quote": "verbatim support or contradiction", "page": 3, "why": "one sentence"}]}\n\n'
+        "RULES:\n"
+        "- Include all 12 check ids, exactly once each.\n"
+        "- 'na' only when a check genuinely cannot apply to this kind of paper.\n"
+        "- A quote must be copied from the excerpts. Never paraphrase inside a quote. Use \"\" when the paper says nothing.\n"
+        "- reason and fix must be specific to this paper, not generic advice.\n"
+        f"- claims: at most {max_claims} headline empirical claims, judged against the paper's own results.\n"
+        "- Output JSON only. No prose before or after."
+    )
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+# --------------------------------------------------------------------------
+# merging
+# --------------------------------------------------------------------------
+
+def _fallback_fix(check, verdict):
+    if verdict == "pass":
+        return ""
+    return getattr(check, "fix_hint", "") or f"Report what a replicator needs for {check.title.lower()}."
+
+
+def merge_check(check, model_entry, signal, doc, threshold):
+    """Combine the model's reading with the rule-based signal."""
+    model_entry = model_entry or {}
+    verdict = (model_entry.get("verdict") or "").strip().lower()
+    quote = (model_entry.get("quote") or "").strip()
+    reason = (model_entry.get("reason") or "").strip()
+    fix = (model_entry.get("fix") or "").strip()
+
+    verify = {"verified": False, "method": "none", "ratio": 0.0}
+    source = "rules"
+    confidence = "low"
+
+    if verdict in ("pass", "partial", "fail", "na"):
+        source = "model"
+        if quote:
+            verify = verify_quote(quote, doc, threshold)
+        if verify["verified"]:
+            confidence = "high" if (signal.get("hint") in ("unknown", None) or signal.get("hint") == verdict) else "medium"
+        else:
+            confidence = "low"
+            if quote:
+                # keep the reading but say plainly that the quote was not found
+                reason = (reason + " (quote could not be located in the paper)").strip()
+    else:
+        hint = signal.get("hint")
+        verdict = hint if hint in ("pass", "partial", "fail") else "fail"
+        evidence = signal.get("evidence") or []
+        quote = evidence[0]["quote"] if evidence else ""
+        reason = signal.get("reason") or "Nothing in the paper addresses this."
+        verify = {"verified": bool(quote), "method": "rules" if quote else "none", "ratio": 1.0 if quote else 0.0}
+
+    page = 0
+    try:
+        page = int(model_entry.get("page") or 0)
+    except (TypeError, ValueError):
+        page = 0
+    if quote and (page <= 0 or page > len(doc.pages)):
+        page = find_page(doc, quote)
+
+    if not fix and verdict in ("partial", "fail"):
+        fix = _fallback_fix(check, verdict)
+    if not reason:
+        reason = signal.get("reason") or ""
+
+    return {
+        "id": check.id,
+        "title": check.title,
+        "group": check.group,
+        "weight": check.weight,
+        "question": check.question,
+        "why": check.why,
+        "verdict": verdict,
+        "confidence": confidence,
+        "source": source,
+        "quote": quote,
+        "page": page,
+        "reason": reason,
+        "fix": fix,
+        "evidence_verified": bool(verify.get("verified")),
+        "verify": verify,
+        "rules": {
+            "hint": signal.get("hint"),
+            "reason": signal.get("reason"),
+            "evidence": (signal.get("evidence") or [])[:2],
+        },
+    }
+
+
+def merge_claims(model_claims, doc, threshold, limit):
+    out = []
+    for item in (model_claims or [])[:limit]:
+        if not isinstance(item, dict):
+            continue
+        quote = (item.get("quote") or "").strip()
+        verify = verify_quote(quote, doc, threshold) if quote else {"verified": False, "method": "none", "ratio": 0.0}
+        page = 0
+        try:
+            page = int(item.get("page") or 0)
+        except (TypeError, ValueError):
+            page = 0
+        if quote and (page <= 0 or page > len(doc.pages)):
+            page = find_page(doc, quote)
+        out.append({
+            "claim": (item.get("claim") or "").strip(),
+            "supported": (item.get("supported") or "unclear").strip().lower(),
+            "quote": quote,
+            "page": page,
+            "why": (item.get("why") or "").strip(),
+            "verified": bool(verify.get("verified")),
+            "verify": verify,
+        })
+    return out
+
+
+# --------------------------------------------------------------------------
+# main entry
+# --------------------------------------------------------------------------
+
+def run_audit(path: str, source: str = "", filename: str = "", llm: Groq | None = None,
+              options: AuditOptions | None = None, progress=None) -> dict:
+    options = options or AuditOptions()
+    started = time.time()
+    warnings = []
+
+    def say(stage, message, pct):
+        if progress:
+            try:
+                progress(stage, message, pct)
+            except Exception:
+                pass
+
+    say("extract", "Reading the PDF", 8)
+    doc = load_document(path)
+    if doc.char_count < 1200:
+        raise ValueError("This PDF has almost no extractable text. Scanned papers are not supported yet.")
+
+    say("signals", "Scanning for deterministic signals", 22)
+    signals = detect_signals(doc)
+    signal_count = sum(len(s.get("counts") or {}) for s in signals.values())
+
+    excerpts = build_excerpts(doc, options.max_excerpt_chars)
+    model_entries = {}
+    model_claims = []
+    summary = ""
+    paper_type = ""
+    model_name = ""
+    llm_error = ""
+
+    if options.use_llm and llm is not None and llm.available:
+        say("read", "Reading the paper with the model", 38)
+        try:
+            messages = build_messages(doc, excerpts, options.max_claims)
+            data, _raw = llm.chat_json(messages, max_tokens=6000, temperature=0.0)
+            paper_type = (data.get("paper_type") or "").strip()
+            summary = (data.get("summary") or "").strip()
+            for entry in data.get("checks") or []:
+                if isinstance(entry, dict) and entry.get("id"):
+                    model_entries[str(entry["id"]).strip()] = entry
+            model_claims = data.get("claims") or []
+            model_name = llm.last_model or ""
+        except LLMError as exc:
+            llm_error = str(exc)[:300]
+            warnings.append("Model pass unavailable, so this audit uses the rule-based layer only: " + llm_error)
+    else:
+        warnings.append("Model pass disabled, so this audit uses the rule-based layer only.")
+
+    say("verify", "Verifying every quote against the text", 66)
+    checks = []
+    for check in CHECKS:
+        checks.append(merge_check(check, model_entries.get(check.id), signals.get(check.id) or {}, doc, options.verify_threshold))
+
+    claims = merge_claims(model_claims, doc, options.verify_threshold, options.max_claims)
+
+    # the honesty check reads from the claims block when the model skipped it
+    honesty = next(c for c in checks if c["id"] == "claim_evidence")
+    if claims and honesty["source"] == "rules":
+        supported = [c["supported"] for c in claims]
+        if supported.count("no") >= 1:
+            honesty.update({"verdict": "fail", "source": "model", "confidence": "medium",
+                            "reason": "At least one headline claim is not supported by the paper's own results.",
+                            "quote": next(c["quote"] for c in claims if c["supported"] == "no" and c["quote"]) if any(c["quote"] for c in claims if c["supported"] == "no") else "",
+                            "evidence_verified": any(c["verified"] for c in claims if c["supported"] == "no")})
+        elif supported.count("partly") >= 1:
+            honesty.update({"verdict": "partial", "source": "model", "confidence": "medium",
+                            "reason": "At least one headline claim is only partly supported by the results shown.",
+                            "evidence_verified": any(c["verified"] for c in claims if c["supported"] == "partly")})
+        elif supported and all(s == "yes" for s in supported):
+            honesty.update({"verdict": "pass", "source": "model", "confidence": "medium",
+                            "reason": "Every extracted headline claim is supported by a quoted result.",
+                            "evidence_verified": all(c["verified"] for c in claims)})
+
+    say("score", "Scoring", 84)
+    score, counted_weight = score_from(checks)
+    band, band_blurb = band_for(score)
+    counts = {k: sum(1 for c in checks if c["verdict"] == k) for k in ("pass", "partial", "fail", "na")}
+    verified = sum(1 for c in checks if c["evidence_verified"])
+    quoted = sum(1 for c in checks if c["quote"])
+    conflict_list = find_conflicts(signals, {c["id"]: c for c in checks})
+    top_fixes = sorted(
+        [c for c in checks if c["verdict"] in ("fail", "partial") and c["fix"]],
+        key=lambda c: (c["verdict"] != "fail", -c["weight"]),
+    )[:3]
+
+    if not summary:
+        summary = (
+            f"{doc.title} scores {score}/100 on reproducibility: "
+            f"{counts['pass']} of {len(CHECKS)} checks pass, {counts['fail']} fail."
+        )
+
+    result = {
+        "schema_version": SCHEMA_VERSION,
+        "engine": f"ReproCheck {__version__}",
+        "id": _new_id(source or filename or doc.title),
+        "generated_at": _iso(_now()),
+        "paper": {
+            "title": doc.title,
+            "source": source,
+            "filename": filename,
+            "pages": len(doc.pages),
+            "characters": doc.char_count,
+            "paper_type": paper_type or "unknown",
+        },
+        "score": score,
+        "counted_weight": counted_weight,
+        "total_weight": TOTAL_WEIGHT,
+        "band": band,
+        "band_blurb": band_blurb,
+        "summary": summary,
+        "counts": counts,
+        "checks": checks,
+        "claims": claims,
+        "conflicts": conflict_list,
+        "top_fixes": [{"title": c["title"], "fix": c["fix"], "weight": c["weight"], "verdict": c["verdict"]} for c in top_fixes],
+        "stats": {
+            "evidence_verified": verified,
+            "evidence_quoted": quoted,
+            "checks": len(CHECKS),
+            "deterministic_signal_groups": signal_count,
+            "model": model_name,
+            "model_calls": getattr(llm, "calls", 0) if llm else 0,
+            "prompt_tokens": getattr(llm, "prompt_tokens", 0) if llm else 0,
+            "completion_tokens": getattr(llm, "completion_tokens", 0) if llm else 0,
+            "elapsed_s": round(time.time() - started, 1),
+            "excerpt_chars": len(excerpts),
+        },
+        "warnings": warnings,
+    }
+    say("done", "Report ready", 100)
+    return result
+
+
+def audit_bytes(data: bytes, filename: str = "paper.pdf", source: str = "", **kwargs) -> dict:
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as fh:
+        fh.write(data)
+        path = fh.name
+    try:
+        return run_audit(path, source=source, filename=filename, **kwargs)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def audit_arxiv(arxiv_id: str, **kwargs) -> dict:
+    import urllib.request
+
+    clean = re.sub(r"[^0-9v\.]", "", arxiv_id)
+    url = f"https://arxiv.org/pdf/{clean}"
+    req = urllib.request.Request(url, headers={"User-Agent": "ReproCheck/1.0 (reproducibility audit)"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        data = resp.read()
+    return audit_bytes(data, filename=f"{clean}.pdf", source=url, **kwargs)

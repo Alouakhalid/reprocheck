@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} - ReproCheck</title>
+<meta name="description" content="Reproducibility audit for {{TITLE}}: score {{SCORE}}/100 with evidence-verified verdicts.">
+{{INLINE_CSS}}
+</head>
+<body>
+<div class="backdrop">
+  <div class="aurora a1"></div>
+  <div class="aurora a2"></div>
+  <div class="aurora a3"></div>
+  <div class="grid-veil"></div>
+  <div class="grain"></div>
+</div>
+<canvas id="viz"></canvas>
+
+<header class="top">
+  <div class="shell top-inner">
+    <a class="brand" href="/">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <circle cx="13" cy="13" r="11" stroke="url(#bg2)" stroke-width="1.4" opacity="0.55"/>
+        <circle cx="13" cy="13" r="4.2" fill="url(#bg2)"/>
+        <g stroke="#5eead4" stroke-width="1.2" opacity="0.85">
+          <path d="M13 2v5M13 19v5M2 13h5M19 13h5"/>
+        </g>
+        <defs>
+          <linearGradient id="bg2" x1="0" y1="0" x2="26" y2="26">
+            <stop stop-color="#5eead4"/><stop offset="1" stop-color="#38bdf8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="word">Repro<span>Check</span></span>
+    </a>
+    <div class="live"><span class="dot"></span> report generated</div>
+  </div>
+</header>
+
+<main class="shell report-shell" id="report"></main>
+
+<script>window.__AUDIT__ = /*__AUDIT_DATA__*/null;</script>
+{{INLINE_VIZ}}
+{{INLINE_JS}}
+</body>
+</html>

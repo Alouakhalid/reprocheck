@@ -1,0 +1,20 @@
+[
+  {
+    "file": "2106.09685.pdf",
+    "arxiv": "2106.09685",
+    "short": "LoRA",
+    "title": "LoRA: Low-Rank Adaptation of Large Language Models"
+  },
+  {
+    "file": "1706.03762.pdf",
+    "arxiv": "1706.03762",
+    "short": "Attention Is All You Need",
+    "title": "Attention Is All You Need"
+  },
+  {
+    "file": "2006.11239.pdf",
+    "arxiv": "2006.11239",
+    "short": "DDPM",
+    "title": "Denoising Diffusion Probabilistic Models"
+  }
+]

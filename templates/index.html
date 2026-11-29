@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReproCheck - every claim, checked</title>
+<meta name="description" content="ReproCheck audits a research paper for reproducibility across twelve checks, and ties every verdict to a quote it found in the text.">
+{{INLINE_CSS}}
+</head>
+<body>
+<div class="backdrop">
+  <div class="aurora a1"></div>
+  <div class="aurora a2"></div>
+  <div class="aurora a3"></div>
+  <div class="grid-veil"></div>
+  <div class="grain"></div>
+</div>
+<canvas id="viz"></canvas>
+
+<header class="top">
+  <div class="shell top-inner">
+    <a class="brand" href="/">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <circle cx="13" cy="13" r="11" stroke="url(#bg1)" stroke-width="1.4" opacity="0.55"/>
+        <circle cx="13" cy="13" r="4.2" fill="url(#bg1)"/>
+        <g stroke="#5eead4" stroke-width="1.2" opacity="0.85">
+          <path d="M13 2v5M13 19v5M2 13h5M19 13h5"/>
+        </g>
+        <defs>
+          <linearGradient id="bg1" x1="0" y1="0" x2="26" y2="26">
+            <stop stop-color="#5eead4"/><stop offset="1" stop-color="#38bdf8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="word">Repro<span>Check</span></span>
+    </a>
+    <nav class="top-nav">
+      <a href="#how">How it works</a>
+      <a href="#checks">The 12 checks</a>
+      <a href="https://github.com/Alouakhalid/reprocheck" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="live"><span class="dot"></span> evidence-verified</div>
+  </div>
+</header>
+
+<main>
+  <section class="shell hero">
+    <div class="eyebrow reveal">Reproducibility audit engine</div>
+    <h1 class="display reveal"><span class="grad">Every claim, checked.</span></h1>
+    <p class="lede reveal">
+      Drop in a research paper. ReproCheck reads it, scores twelve reproducibility checks, and
+      <strong>ties every verdict to a quote it verified inside the paper</strong>. No quote, no verdict.
+    </p>
+
+    <div class="audit-card reveal">
+      <div class="audit-inner">
+        <div id="idle-panel">
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a paper PDF">
+            <div class="drop-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+            </div>
+            <h3>Drop a paper here</h3>
+            <p>PDF, up to 30 MB. Stays on this machine unless you run the hosted version.</p>
+            <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+          </div>
+
+          <div class="or">or paste an arXiv id</div>
+
+          <div class="url-row">
+            <input type="text" id="arxiv-input" placeholder="2106.09685  or  arxiv.org/abs/2106.09685" autocomplete="off" spellcheck="false">
+            <button class="btn btn-primary" id="go-btn">
+              Audit it
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <div class="samples" id="samples"></div>
+          <div class="error-box" id="error-box"></div>
+        </div>
+
+        <div class="stage" id="stage">
+          <div class="stage-head">
+            <div class="who">
+              <span>Auditing</span>
+              <b class="file" id="stage-file">paper.pdf</b>
+            </div>
+            <div class="pct" id="stage-pct">0%</div>
+          </div>
+          <div class="progress"><div class="bar" id="stage-bar"></div></div>
+          <div class="steps" id="steps"></div>
+          <div class="stage-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#93a3bf" stroke-width="1.8" style="flex:0 0 auto;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+            <span>Each verdict must point at a sentence in the paper. Quotes the engine cannot find are marked unverified instead of guessed.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="shell features" id="how">
+    <div class="feature reveal">
+      <div class="ico">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </div>
+      <h4>Evidence-verified verdicts</h4>
+      <p>Every check carries a quote, and the engine proves the quote is really in the paper before it counts. Hallucinated evidence is downgraded, not published.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+      </div>
+      <h4>Two independent readings</h4>
+      <p>Rule-based detectors scan for links, seeds, hyperparameters and statistics. The model reads for meaning. When they disagree, the report shows both instead of hiding it.</p>
+    </div>
+    <div class="feature reveal">
+      <div class="ico">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </div>
+      <h4>Fixes, not just scores</h4>
+      <p>The report ends with the three changes that would most improve reproducibility, ordered by weight, so authors know what to do next.</p>
+    </div>
+  </section>
+
+  <section class="shell checks-section" id="checks">
+    <div class="section-head reveal">
+      <h2>Twelve checks, weighted by what actually breaks replications</h2>
+      <p>Weights add up to 100. Artifact availability and honest reporting carry the most weight, because those are the two places where a replication usually dies.</p>
+    </div>
+    <div class="check-list" id="check-list"></div>
+  </section>
+
+  <footer class="shell site">
+    <div>ReproCheck - built for STEM2Connect 2026, Scientific Research track.</div>
+    <div>Model: Groq (Llama/Qwen family). Deterministic layer runs offline.</div>
+  </footer>
+</main>
+
+<script>window.SAMPLES = /*__SAMPLES__*/[];</script>
+{{INLINE_VIZ}}
+{{INLINE_JS}}
+</body>
+</html>
