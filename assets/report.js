@@ -6,10 +6,10 @@
 
   const LABEL = { pass: "Pass", partial: "Partial", fail: "Fail", na: "N/A" };
   const BAND_COLOR = {
-    Reproducible: "#34d399",
-    "Partly reproducible": "#5eead4",
-    Fragile: "#fbbf24",
-    "Not reproducible": "#fb7185",
+    Reproducible: "#2e6b4e",
+    "Partly reproducible": "#8a5a18",
+    Fragile: "#a2681c",
+    "Not reproducible": "#a32b33",
   };
   const KEYWORDS = /(github\.com|available|released|seed|learning rate|batch size|epochs|optimizer|gpu|v100|a100|tpu|pytorch|tensorflow|standard deviation|confidence interval|±|error bar|significan|baselines?|reproducib|artifact|checklist|split|test set|runs|seeds|code)/gi;
 
@@ -20,9 +20,9 @@
   }
 
   function highlight(text) {
+    const safe = esc(text);
     let out = "";
     let last = 0;
-    const safe = esc(text);
     safe.replace(KEYWORDS, (match, _g, offset) => {
       out += safe.slice(last, offset);
       out += "<mark>" + match + "</mark>";
@@ -33,15 +33,28 @@
     return out;
   }
 
+  const VERDICT_COLOR = {
+    pass: "#2e6b4e",
+    partial: "#b07d2a",
+    fail: "#a32b33",
+    na: "#9aa0a8",
+  };
+
+  function typeLabel() {
+    const t = (data.paper && data.paper.paper_type) || "";
+    if (!t || t === "unknown") return "Paper";
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
   function ringSvg(score, color) {
-    const r = 88;
+    const r = 82;
     const c = 2 * Math.PI * r;
     const offset = c * (1 - Math.max(0, Math.min(100, score)) / 100);
     return `
       <div class="ring" id="score-ring">
-        <svg width="210" height="210" viewBox="0 0 210 210">
-          <circle class="track" cx="105" cy="105" r="${r}" fill="none" stroke-width="10"/>
-          <circle class="meter" cx="105" cy="105" r="${r}" fill="none" stroke="${color}" stroke-width="10"
+        <svg width="180" height="180" viewBox="0 0 180 180">
+          <circle class="track" cx="90" cy="90" r="${r}" fill="none" stroke-width="5"/>
+          <circle class="meter" cx="90" cy="90" r="${r}" fill="none" stroke="${color}" stroke-width="5"
                   stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-target="${offset.toFixed(1)}"/>
         </svg>
         <div class="mid">
@@ -60,7 +73,8 @@
       : `<div class="quote empty">No sentence in the paper addresses this check.</div>`;
 
     const tags = [];
-    if (check.evidence_verified) tags.push('<span class="tag good">quote verified</span>');
+    if (check.verify && check.verify.method === "absence") tags.push('<span class="tag good">absence confirmed</span>');
+    else if (check.evidence_verified) tags.push('<span class="tag good">quote verified</span>');
     else if (quote) tags.push('<span class="tag bad">quote not found in text</span>');
     tags.push(`<span class="tag ${check.source === "model" ? "model" : ""}">${check.source === "model" ? "model read" : "rule-based"}</span>`);
     tags.push(`<span class="tag">confidence ${esc(check.confidence)}</span>`);
@@ -69,10 +83,10 @@
       tags.push(`<span class="tag ${agree ? "good" : "warn"}">rules said ${esc(check.rules.hint)}</span>`);
     }
 
-    const fix = check.fix ? `<p class="fix"><b>Fix</b> &nbsp;${esc(check.fix)}</p>` : "";
+    const fix = check.fix ? `<p class="fix"><b>Fix</b>${esc(check.fix)}</p>` : "";
 
     return `
-      <article class="card" data-verdict="${esc(check.verdict)}" data-index="${index}" style="transition-delay:${Math.min(index * 45, 400)}ms">
+      <article class="card" id="check-${esc(check.id)}" data-verdict="${esc(check.verdict)}" data-index="${index}" style="transition-delay:${Math.min(index * 40, 320)}ms">
         <div class="card-head">
           <span class="idx">${String(index + 1).padStart(2, "0")}</span>
           <h3>${esc(check.title)}</h3>
@@ -82,8 +96,7 @@
         ${check.reason ? `<p class="reason">${esc(check.reason)}</p>` : ""}
         ${fix}
         <div class="card-foot">
-          <span>${check.weight} pts</span>
-          <span>·</span>
+          <span>${check.weight} pts</span><span class="sep">/</span>
           <span>${esc(check.group)}</span>
           ${tags.join("")}
         </div>
@@ -107,119 +120,130 @@
 
   function render() {
     const score = Number(data.score || 0);
-    const bandColor = BAND_COLOR[data.band] || "#5eead4";
+    const bandColor = BAND_COLOR[data.band] || "#8a5a18";
     const stats = data.stats || {};
     const counts = data.counts || {};
+    const paper = data.paper || {};
 
     const html = `
       <div class="report-top reveal">
-        <div>
-          <div class="kicker" style="font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#63708a">Reproducibility report</div>
-        </div>
+        <span class="smallcaps">Reproducibility report</span>
         <div class="report-actions">
           <button class="btn btn-ghost" id="dl-json">JSON</button>
           <button class="btn btn-ghost" id="dl-md">Markdown</button>
-          <button class="btn btn-ghost" id="print-btn">Print / PDF</button>
+          <button class="btn btn-ghost" id="print-btn">Print</button>
           <a class="btn btn-primary" href="/">Audit another</a>
         </div>
       </div>
 
-      <section class="report-hero reveal">
-        <div class="score-wrap">
-          ${ringSvg(score, bandColor)}
-          <div class="band" style="color:${bandColor}">${esc(data.band)}</div>
-        </div>
-        <div class="report-head">
-          <div class="kicker">${esc((data.paper && data.paper.paper_type) || "paper")} · ${data.paper ? data.paper.pages : "?"} pages</div>
-          <h1>${esc(data.paper ? data.paper.title : "Untitled paper")}</h1>
-          <p class="summary">${esc(data.summary)}</p>
-          <div class="meta-row">
-            <span class="meta-chip ok"><b>${stats.evidence_verified || 0}/${stats.checks || 12}</b> verdicts carry a verified quote</span>
-            <span class="meta-chip"><b>${stats.elapsed_s || 0}s</b> audit time</span>
-            <span class="meta-chip"><b>${esc(stats.model || "rules only")}</b></span>
-            <span class="meta-chip">${esc((data.engine || "ReproCheck"))}</span>
+      <div class="report-layout">
+        <aside class="rail">
+          <div class="score-block reveal">
+            ${ringSvg(score, bandColor)}
+            <div class="band-line" style="color:${bandColor}"><span class="dot"></span>${esc(data.band)}</div>
+            <p class="band-blurb">${esc(data.band_blurb || "")}</p>
+            <div class="counts">
+              <div class="count"><div class="n" style="color:#2e6b4e">${counts.pass || 0}</div><div class="l">pass</div></div>
+              <div class="count"><div class="n" style="color:#a2681c">${counts.partial || 0}</div><div class="l">partial</div></div>
+              <div class="count"><div class="n" style="color:#a32b33">${counts.fail || 0}</div><div class="l">fail</div></div>
+              <div class="count"><div class="n" style="color:#7a828c">${counts.na || 0}</div><div class="l">n/a</div></div>
+            </div>
+            <div class="rail-meta">
+              <div><span>verified</span><b>${stats.evidence_verified || 0} / ${stats.checks || 12}</b></div>
+              <div><span>audit</span><b>${stats.elapsed_s || 0}s</b></div>
+              <div><span>model</span><b>${esc(stats.model || "rules only")}</b></div>
+              <div><span>engine</span><b>${esc(data.engine || "ReproCheck")}</b></div>
+            </div>
+            <nav class="rail-index">
+              <div class="rail-index-title">The twelve checks</div>
+              <ol>
+                ${(data.checks || []).map((c, i) => `
+                <li><a href="#check-${esc(c.id)}">
+                  <span class="dot" style="background:${VERDICT_COLOR[c.verdict] || "#c9c3b4"}"></span>
+                  <span class="n">${String(i + 1).padStart(2, "0")}</span>
+                  <span class="t">${esc(c.title)}</span>
+                </a></li>`).join("")}
+              </ol>
+            </nav>
           </div>
-          <div class="counts">
-            <div class="count"><div class="n" style="color:#34d399">${counts.pass || 0}</div><div class="l">pass</div></div>
-            <div class="count"><div class="n" style="color:#fbbf24">${counts.partial || 0}</div><div class="l">partial</div></div>
-            <div class="count"><div class="n" style="color:#fb7185">${counts.fail || 0}</div><div class="l">fail</div></div>
-            <div class="count"><div class="n" style="color:#94a3b8">${counts.na || 0}</div><div class="l">n/a</div></div>
+        </aside>
+
+        <div class="main">
+          <div class="report-head reveal">
+            <div class="kicker">${esc(typeLabel())} &middot; ${paper.pages || "?"} pages</div>
+            <h1>${esc(paper.title || "Untitled paper")}</h1>
+            <p class="summary">${esc(data.summary)}</p>
+            <div class="meta-row">
+              <span class="meta-chip ok"><b>${stats.evidence_verified || 0}/${stats.checks || 12}</b> verdicts carry verified evidence</span>
+              <span class="meta-chip"><b>${stats.evidence_quoted || 0}</b> quotes checked</span>
+              <span class="meta-chip">${esc(stats.model || "rules only")}</span>
+            </div>
+          </div>
+
+          ${data.top_fixes && data.top_fixes.length ? `
+          <section class="fixes reveal">
+            <h3>The three fixes that matter most</h3>
+            <ol>
+              ${data.top_fixes.map((f) => `<li><b>${esc(f.title)}</b>. ${esc(f.fix)}<span class="w">${f.weight} pts</span></li>`).join("")}
+            </ol>
+          </section>` : ""}
+
+          <div class="toolbar reveal">
+            <span class="title">The twelve checks</span>
+            <button class="filter on" data-filter="all">All</button>
+            <button class="filter" data-filter="pass">Pass</button>
+            <button class="filter" data-filter="partial">Partial</button>
+            <button class="filter" data-filter="fail">Fail</button>
+          </div>
+          <div class="cards" id="checks">
+            ${(data.checks || []).map(cardHtml).join("")}
+          </div>
+
+          ${data.claims && data.claims.length ? `
+          <div class="toolbar reveal" style="margin-top:56px"><span class="title">Claims vs evidence</span></div>
+          <div class="claims reveal">${data.claims.map(claimHtml).join("")}</div>` : ""}
+
+          ${(data.conflicts && data.conflicts.length) ? `
+          <div class="notice reveal">
+            <b>${data.conflicts.length} check${data.conflicts.length > 1 ? "s" : ""} where the rules and the model disagree.</b>
+            Both readings are kept in the report rather than resolved silently.
+            <ul>${data.conflicts.map((c) => `<li>${esc(c.check)}: rules said <b>${esc(c.rules_say)}</b>, the model said <b>${esc(c.model_says)}</b>.</li>`).join("")}</ul>
+          </div>` : ""}
+
+          ${(data.warnings && data.warnings.length) ? `
+          <div class="notice reveal"><b>Audit notes</b><ul>${data.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
+
+          <section class="method reveal">
+            <div>
+              <h5>How the score is built</h5>
+              Twelve checks, weighted to 100. Pass is 1.0, partial 0.5, fail 0; not-applicable checks leave the denominator.
+            </div>
+            <div>
+              <h5>How evidence is verified</h5>
+              Every quote is normalized and searched in the paper, exact first, then fuzzy with an 0.82 similarity floor. Below that it is reported as unverified.
+            </div>
+            <div>
+              <h5>What this is not</h5>
+              A reading of the paper, not a re-execution. It cannot tell you the code runs, only whether the paper gives you what running it would need.
+            </div>
+          </section>
+
+          <div class="report-footer">
+            <div>Generated ${esc(data.generated_at || "")} &middot; ${esc(data.id || "")}</div>
+            <div>${esc(paper.source || paper.filename || "")}</div>
           </div>
         </div>
-      </section>
-
-      ${data.top_fixes && data.top_fixes.length ? `
-      <section class="fixes reveal">
-        <h3>The three fixes that matter most</h3>
-        <ol>
-          ${data.top_fixes.map((f) => `<li><b>${esc(f.title)}</b> - ${esc(f.fix)}<span class="w">${f.weight} pts · ${esc(f.verdict)}</span></li>`).join("")}
-        </ol>
-      </section>` : ""}
-
-      <div class="toolbar reveal">
-        <span class="title">All twelve checks</span>
-        <button class="filter on" data-filter="all">All</button>
-        <button class="filter" data-filter="pass">Pass</button>
-        <button class="filter" data-filter="partial">Partial</button>
-        <button class="filter" data-filter="fail">Fail</button>
-      </div>
-      <div class="cards" id="checks">
-        ${(data.checks || []).map(cardHtml).join("")}
-      </div>
-
-      ${data.claims && data.claims.length ? `
-      <div class="toolbar reveal" style="margin-top:48px"><span class="title">Claims vs evidence</span></div>
-      <div class="claims reveal">${data.claims.map(claimHtml).join("")}</div>` : ""}
-
-      ${(data.conflicts && data.conflicts.length) ? `
-      <div class="notice reveal">
-        <b>${data.conflicts.length} check${data.conflicts.length > 1 ? "s" : ""} where the rules and the model disagree.</b>
-        Both readings are kept in the report rather than resolved silently.
-        <ul>${data.conflicts.map((c) => `<li>${esc(c.check)}: rules said <b>${esc(c.rules_say)}</b>, the model said <b>${esc(c.model_says)}</b>.</li>`).join("")}</ul>
-      </div>` : ""}
-
-      ${(data.warnings && data.warnings.length) ? `
-      <div class="notice reveal"><b>Audit notes</b><ul>${data.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-
-      <section class="method reveal">
-        <div>
-          <h5>How the score is built</h5>
-          Twelve checks, weighted to 100. Each verdict is pass (1.0), partial (0.5) or fail (0), and n/a is removed from the denominator.
-        </div>
-        <div>
-          <h5>How evidence is verified</h5>
-          Every quote is normalized and searched in the paper text, exact first, then fuzzy with an 0.82 similarity floor. Anything below that is reported as unverified.
-        </div>
-        <div>
-          <h5>What this is not</h5>
-          A reading of the paper, not a re-execution. It cannot tell you the code runs, only whether the paper gives you what running it would need.
-        </div>
-      </section>
-
-      <div class="report-footer">
-        <div>Generated ${esc(data.generated_at || "")} · ${esc(data.id || "")}</div>
-        <div>${esc((data.paper && (data.paper.source || data.paper.filename)) || "")}</div>
       </div>`;
 
     $("#report").innerHTML = html;
 
-    // animate ring + counter
     const meter = $(".meter");
     const num = $("#score-num");
     requestAnimationFrame(() => {
       if (meter) meter.style.strokeDashoffset = meter.dataset.target;
     });
     const target = Number(num && num.dataset.target) || 0;
-    const started = performance.now();
-    const tick = (now) => {
-      const p = Math.min(1, (now - started) / 1500);
-      const eased = 1 - Math.pow(1 - p, 3);
-      if (num) num.textContent = Math.round(target * eased);
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-
-    if (window.ReproViz) window.ReproViz.setVerdicts((data.checks || []).map((c) => c.verdict));
+    if (num) num.textContent = String(Math.round(target));
 
     wireInteractions();
   }
@@ -244,7 +268,7 @@
         document.querySelectorAll(".pre:not(.in)").forEach((el) => {
           if (el.getBoundingClientRect().top < (window.innerHeight || 800)) el.classList.add("in");
         });
-      }, 800);
+      }, 700);
     } else {
       els.forEach((el) => el.classList.add("in"));
     }
@@ -259,17 +283,6 @@
           card.style.display = show ? "" : "none";
         });
       });
-    });
-
-    document.querySelectorAll(".card").forEach((card) => {
-      card.addEventListener("pointermove", (e) => {
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const rect = card.getBoundingClientRect();
-        const px = (e.clientX - rect.left) / rect.width - 0.5;
-        const py = (e.clientY - rect.top) / rect.height - 0.5;
-        card.style.transform = `perspective(900px) rotateX(${(-py * 1.6).toFixed(2)}deg) rotateY(${(px * 1.6).toFixed(2)}deg) translateY(-2px)`;
-      });
-      card.addEventListener("pointerleave", () => { card.style.transform = ""; });
     });
 
     const dlJson = $("#dl-json");

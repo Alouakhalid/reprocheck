@@ -168,6 +168,42 @@ def build_messages(doc: Document, excerpts: str, max_claims: int = 4):
 # merging
 # --------------------------------------------------------------------------
 
+_CUT = re.compile(
+    r"(\b(?:Figure|Fig\.|Table|Algorithm|Appendix|References)\s*\d)"
+    r"|(\b\d+(?:\.\d+)*\s+[A-Z][A-Z]{3,}\b)"
+)
+
+
+def _tidy_quote(text: str) -> str:
+    """Drop caption, section-heading and formula tails that get glued onto a quote."""
+    if not text:
+        return ""
+    m = _CUT.search(text)
+    if m and m.start() > 30:
+        text = text[: m.start()]
+    text = text.strip()
+    # a sentence that ends mid-formula is not quotable prose
+    if text and text[-1] not in ".!?\"'”":
+        cut = max(text.rfind(". "), text.rfind(".”"))
+        if cut > 40:
+            text = text[: cut + 1]
+    return text.strip()
+
+
+def _prose_ok(text: str) -> bool:
+    """True when a quote reads as prose rather than a stray formula fragment."""
+    if not text:
+        return False
+    letters = sum(1 for ch in text if ch.isalpha())
+    visible = sum(1 for ch in text if not ch.isspace())
+    if visible < 20:
+        return False
+    if letters / visible < 0.62:
+        return False
+    symbols = sum(1 for ch in text if ch in "=^{}[]|\\<>~$")
+    return symbols / max(1, len(text)) < 0.06
+
+
 def _fallback_fix(check, verdict):
     if verdict == "pass":
         return ""
@@ -204,6 +240,18 @@ def merge_check(check, model_entry, signal, doc, threshold):
         quote = evidence[0]["quote"] if evidence else ""
         reason = signal.get("reason") or "Nothing in the paper addresses this."
         verify = {"verified": bool(quote), "method": "rules" if quote else "none", "ratio": 1.0 if quote else 0.0}
+
+    quote = _tidy_quote(quote)
+
+    # a formula fragment is not a quotable sentence: fall back to the rule layer's evidence
+    if quote and not _prose_ok(quote):
+        alt = (signal.get("evidence") or [])
+        if alt and _prose_ok(alt[0]["quote"]):
+            quote = alt[0]["quote"]
+            verify = {"verified": True, "method": "rules", "ratio": 1.0}
+            confidence = "medium"
+        else:
+            quote = ""
 
     if verdict == "fail" and not quote and signal.get("hint") in ("fail", "unknown", None):
         verify = {"verified": True, "method": "absence", "ratio": 1.0}
@@ -365,7 +413,7 @@ def run_audit(path: str, source: str = "", filename: str = "", llm: Groq | None 
 
     if not summary:
         summary = (
-            f"{doc.title} scores {score}/100 on reproducibility: "
+            f"{score}/100 on reproducibility. "
             f"{counts['pass']} of {len(CHECKS)} checks pass, {counts['fail']} fail."
         )
 

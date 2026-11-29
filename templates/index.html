@@ -8,61 +8,50 @@
 {{INLINE_CSS}}
 </head>
 <body>
-<div class="backdrop">
-  <div class="aurora a1"></div>
-  <div class="aurora a2"></div>
-  <div class="aurora a3"></div>
-  <div class="grid-veil"></div>
-  <div class="grain"></div>
-</div>
-<canvas id="viz"></canvas>
 
-<header class="top">
+<header class="top on-dark">
   <div class="shell top-inner">
     <a class="brand" href="/">
-      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-        <circle cx="13" cy="13" r="11" stroke="url(#bg1)" stroke-width="1.4" opacity="0.55"/>
-        <circle cx="13" cy="13" r="4.2" fill="url(#bg1)"/>
-        <g stroke="#5eead4" stroke-width="1.2" opacity="0.85">
-          <path d="M13 2v5M13 19v5M2 13h5M19 13h5"/>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="10.2" stroke="#d9a34a" stroke-width="1.1" opacity="0.75"/>
+        <circle cx="12" cy="12" r="4.1" fill="#d9a34a"/>
+        <g stroke="#f5f2ea" stroke-width="0.9" opacity="0.55">
+          <path d="M12 1.8v4M12 18.2v4M1.8 12h4M18.2 12h4"/>
         </g>
-        <defs>
-          <linearGradient id="bg1" x1="0" y1="0" x2="26" y2="26">
-            <stop stop-color="#5eead4"/><stop offset="1" stop-color="#38bdf8"/>
-          </linearGradient>
-        </defs>
       </svg>
-      <span class="word">Repro<span>Check</span></span>
+      <span class="word">Repro<em>Check</em></span>
     </a>
     <nav class="top-nav">
-      <a href="#how">How it works</a>
-      <a href="#checks">The 12 checks</a>
-      <a href="https://github.com/Alouakhalid/reprocheck" target="_blank" rel="noopener">GitHub</a>
+      <a href="#how">Method</a>
+      <a href="#checks">The twelve checks</a>
+      <a href="https://github.com/Alouakhalid/reprocheck" target="_blank" rel="noopener">Source</a>
     </nav>
-    <div class="live"><span class="dot"></span> evidence-verified</div>
+    <div class="badge-live"><span class="dot"></span> evidence-verified</div>
   </div>
 </header>
 
-<main>
-  <section class="shell hero">
-    <div class="eyebrow reveal">Reproducibility audit engine</div>
-    <h1 class="display reveal"><span class="grad">Every claim, checked.</span></h1>
-    <p class="lede reveal">
+<section class="hero-band">
+  <canvas id="viz"></canvas>
+  <div class="grain"></div>
+  <div class="shell hero-inner">
+    <div class="eyebrow">Reproducibility audit engine</div>
+    <h1 class="display">Every claim,<br><em>checked</em>.</h1>
+    <p class="lede">
       Drop in a research paper. ReproCheck reads it, scores twelve reproducibility checks, and
       <strong>ties every verdict to a quote it verified inside the paper</strong>. No quote, no verdict.
     </p>
 
-    <div class="audit-card reveal">
+    <div class="audit-card">
       <div class="audit-inner">
         <div id="idle-panel">
           <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a paper PDF">
             <div class="drop-icon">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
               </svg>
             </div>
             <h3>Drop a paper here</h3>
-            <p>PDF, up to 30 MB. Stays on this machine unless you run the hosted version.</p>
+            <p>PDF, up to 30 MB. Processed on this machine.</p>
             <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
           </div>
 
@@ -72,7 +61,7 @@
             <input type="text" id="arxiv-input" placeholder="2106.09685  or  arxiv.org/abs/2106.09685" autocomplete="off" spellcheck="false">
             <button class="btn btn-primary" id="go-btn">
               Audit it
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
             </button>
           </div>
 
@@ -91,51 +80,75 @@
           <div class="progress"><div class="bar" id="stage-bar"></div></div>
           <div class="steps" id="steps"></div>
           <div class="stage-note">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#93a3bf" stroke-width="1.8" style="flex:0 0 auto;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="flex:0 0 auto;margin-top:3px"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
             <span>Each verdict must point at a sentence in the paper. Quotes the engine cannot find are marked unverified instead of guessed.</span>
           </div>
         </div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="shell features" id="how">
-    <div class="feature reveal">
-      <div class="ico">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      </div>
-      <h4>Evidence-verified verdicts</h4>
-      <p>Every check carries a quote, and the engine proves the quote is really in the paper before it counts. Hallucinated evidence is downgraded, not published.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="ico">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 14 4-4 3 3 5-6"/></svg>
-      </div>
-      <h4>Two independent readings</h4>
-      <p>Rule-based detectors scan for links, seeds, hyperparameters and statistics. The model reads for meaning. When they disagree, the report shows both instead of hiding it.</p>
-    </div>
-    <div class="feature reveal">
-      <div class="ico">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      </div>
-      <h4>Fixes, not just scores</h4>
-      <p>The report ends with the three changes that would most improve reproducibility, ordered by weight, so authors know what to do next.</p>
-    </div>
-  </section>
-
-  <section class="shell checks-section" id="checks">
+<section class="paper-section" id="how">
+  <div class="shell">
     <div class="section-head reveal">
-      <h2>Twelve checks, weighted by what actually breaks replications</h2>
-      <p>Weights add up to 100. Artifact availability and honest reporting carry the most weight, because those are the two places where a replication usually dies.</p>
+      <span class="smallcaps">Method</span>
+      <h2>A reading you can audit, not a paragraph you have to trust.</h2>
+      <p>Most automated reviews produce a confident paragraph. ReproCheck produces twelve judgments, each with the sentence it rests on.</p>
+    </div>
+    <div class="principles">
+      <div class="principle reveal">
+        <span class="num">01</span>
+        <h4>Evidence before verdict</h4>
+        <p>Every check must carry a verbatim quote and a page. The engine searches the paper for that quote, exactly and then fuzzily. A quote it cannot find is published as unverified.</p>
+      </div>
+      <div class="principle reveal">
+        <span class="num">02</span>
+        <h4>Two independent readings</h4>
+        <p>Fourteen deterministic detectors scan for links, seeds, settings and statistics. The model reads for meaning. When they disagree on a pass or a fail, the report keeps both.</p>
+      </div>
+      <div class="principle reveal">
+        <span class="num">03</span>
+        <h4>Fixes, weighted</h4>
+        <p>The report ends with the three changes that would most improve reproducibility, ordered by the weight of the checks they repair.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="paper-section" id="checks">
+  <div class="shell">
+    <div class="section-head reveal">
+      <span class="smallcaps">The instrument</span>
+      <h2>Twelve checks, weighted by what actually breaks replications.</h2>
+      <p>Weights add up to 100. Artifact availability and honest reporting carry the most, because those are the two places a replication usually dies.</p>
     </div>
     <div class="check-list" id="check-list"></div>
-  </section>
+  </div>
+</section>
 
-  <footer class="shell site">
-    <div>ReproCheck - built for STEM2Connect 2026, Scientific Research track.</div>
-    <div>Model pass: Groq, open-weight Qwen / GPT-OSS. Deterministic layer runs offline.</div>
-  </footer>
-</main>
+<section class="paper-section">
+  <div class="shell two-col">
+    <div class="reveal">
+      <p class="pullquote">In the largest direct replication effort in psychology, <em>97%</em> of original studies reported significant results. <em>36%</em> of the replications did.</p>
+      <p>Open Science Collaboration, <i>Science</i> 349:6251, 2015. The gap is rarely fraud. It is missing detail: no seeds, no settings table, code that was never released, an abstract that outruns its results.</p>
+    </div>
+    <div class="reveal">
+      <ul class="fact-list">
+        <li><b>Input</b> Any PDF, or an arXiv id. Scanned PDFs are refused rather than guessed.</li>
+        <li><b>Engine</b> Deterministic detectors plus one structured model pass, merged and verified.</li>
+        <li><b>Output</b> A score, twelve sourced verdicts, claim-by-claim support, three fixes.</li>
+        <li><b>Exports</b> Standalone HTML, markdown and JSON. No server needed to read a report.</li>
+        <li><b>Runs</b> Zero runtime dependencies. Works with no API key in rules-only mode.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="shell site">
+  <div>ReproCheck. Built for STEM2Connect 2026, Scientific Research track.</div>
+  <div>Model pass: Groq, open-weight Qwen / GPT-OSS. Deterministic layer runs offline.</div>
+</footer>
 
 <script>window.SAMPLES = /*__SAMPLES__*/[];</script>
 {{INLINE_VIZ}}

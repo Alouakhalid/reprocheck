@@ -91,6 +91,13 @@ def _snippets(doc: Document, regex: re.Pattern, limit: int = 3, width: int = 150
     for pno, page in enumerate(doc.pages, start=1):
         for m in regex.finditer(page):
             snippet = clean_text(_sentence_around(page, m.start(), m.end())).replace("\n", " ")
+            if snippet[:1].islower() or snippet[:1].isdigit():
+                if ", " in snippet[:70]:
+                    snippet = snippet.split(", ", 1)[1]
+                elif " " in snippet:
+                    snippet = snippet.split(" ", 1)[1]
+                if snippet[:1].isalpha():
+                    snippet = snippet[:1].upper() + snippet[1:]
             if m.group(0).lower() not in snippet.lower():
                 lo = max(0, m.start() - 90)
                 snippet = clean_text(page[lo:min(len(page), m.end() + 110)]).replace("\n", " ")
