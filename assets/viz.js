@@ -82,6 +82,7 @@
     state.h = canvas.clientHeight || window.innerHeight;
     const wide = state.w > 980 && document.querySelector(".hero");
     state.cx = wide ? state.w * 0.74 : state.w * 0.5;
+    state.narrow = state.w < 700;
     canvas.width = Math.floor(state.w * state.dpr);
     canvas.height = Math.floor(state.h * state.dpr);
     state.ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
@@ -98,7 +99,7 @@
     const persp = camZ / (camZ + z2);
     return {
       x: state.cx + x1 * persp * scale,
-      y: state.h * 0.44 + y2 * persp * scale,
+      y: state.h * (state.narrow ? 0.33 : 0.44) + y2 * persp * scale,
       z: z2,
       s: persp,
     };
@@ -123,7 +124,7 @@
     const speed = state.mode === "audit" ? 0.34 : 0.13;
     const rotY = t * speed + state.mouse.x * 0.5;
     const rotX = -0.22 + state.mouse.y * 0.35;
-    const scale = Math.min(state.w, state.h) * (state.w < 700 ? 0.26 : 0.21);
+    const scale = Math.min(state.w, state.h) * (state.narrow ? 0.19 : 0.21);
 
     ctx.clearRect(0, 0, state.w, state.h);
 
