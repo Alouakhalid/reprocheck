@@ -2,6 +2,8 @@
 
 **Every claim, checked.** ReproCheck audits a research paper for reproducibility across twelve weighted checks, and ties every verdict to a quote it verified inside the paper. If the engine cannot find the sentence, the check is reported as unverified instead of guessed.
 
+**Live demo:** https://reprocheck-production.up.railway.app (rules engine only, no model key). Static demo: https://alouakhalid.github.io/reprocheck/
+
 <p>
   <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B-5eead4?style=flat-square">
   <img alt="No dependencies" src="https://img.shields.io/badge/runtime%20deps-0-38bdf8?style=flat-square">
